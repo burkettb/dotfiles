@@ -151,6 +151,13 @@ check_none "old-format manifest entry is cleaned up" .old
 check_none "old ~/.codex/skills link into the repo is removed" .codex/skills/demo
 [[ -L $HOME/.codex/skills/mine ]] && ok "other ~/.codex/skills link is kept" || no "other ~/.codex/skills link removed"
 expect "manifest stores destination and source" ".zshrc	$repo/home/.zshrc" "$(cat "$manifest")"
+ln -s ../../.claude/skills/demo "$HOME/.codex/skills/demo"       # how chezmoi linked them
+ln -s ../../.claude/skills/gone "$HOME/.codex/skills/gone"       # not a skill in the repo
+run --check
+expect "--check flags a chezmoi ~/.codex/skills link" "stale link: ~/.codex/skills/demo" "$out"
+run
+check_none "chezmoi ~/.codex/skills link to a repo skill is removed" .codex/skills/demo
+[[ -L $HOME/.codex/skills/gone ]] && ok "chezmoi link to a skill the repo lacks is kept" || no "chezmoi link to a skill the repo lacks removed"
 rm -rf "$HOME/.codex/skills"
 ln -s "$HOME/.agents/skills" "$HOME/.codex/skills"     # aliased to the new folder
 run

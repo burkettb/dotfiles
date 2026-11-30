@@ -288,14 +288,25 @@ if [[ -f $manifest ]]; then
         esac
     done < "$manifest"
 fi
-# Codex skills used to be linked into ~/.codex/skills. Skip it when it is itself
-# a link (say to ~/.agents/skills): its entries are someone else's.
+# Codex skills used to be linked into ~/.codex/skills, by older runs (into the
+# repo) and by chezmoi (relative, ../../.claude/skills/<name>). Either way Codex
+# would list the skill twice beside ~/.agents/skills/<name>. Skip the folder when
+# it is itself a link (say to ~/.agents/skills): its entries are someone else's.
 if [[ ! -L $HOME/.codex/skills ]]; then
     for l in "$HOME"/.codex/skills/*; do
         [[ -L $l ]] || continue
         t=$(readlink "$l")
-        [[ $t == "$repo/"* ]] || continue
-        unlink_stale ".codex/skills/${l##*/}" "$t"
+        n=${l##*/}
+        if [[ $t == "$repo/"* ]]; then
+            unlink_stale ".codex/skills/$n" "$t"
+        elif [[ $t == "../../.claude/skills/$n" ]] && in_plan ".agents/skills/$n"; then
+            if $check; then
+                flag "stale link: ~/.codex/skills/$n"
+            else
+                rm "$l"
+                say "removed stale link ~/.codex/skills/$n"
+            fi
+        fi
     done
 fi
 
