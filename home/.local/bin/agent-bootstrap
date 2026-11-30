@@ -54,12 +54,24 @@ codex_plugins=(
   'browser@openai-bundled'
 )
 
+# Some Codex accounts get the curated plugins from openai-curated-remote instead
+# of openai-curated, and the bundled sites plugin from there too, so each plugin
+# counts as installed from either marketplace. A plugin neither one offers is a
+# warning, not an abort, so the rest still installs and the doctor still runs.
 installed_codex=$(codex plugin list --json)
+codex_has() {
+  jq -e --arg plugin "$1" '.installed | map(.pluginId) | index($plugin) != null' <<<"$installed_codex" >/dev/null
+}
+unavailable=()
 for plugin in "${codex_plugins[@]}"; do
-  if jq -e --arg plugin "$plugin" '.installed | map(.pluginId) | index($plugin) != null' <<<"$installed_codex" >/dev/null; then
+  alt="${plugin%@*}@openai-curated-remote"
+  if codex_has "$plugin" || codex_has "$alt"; then
     printf 'Codex plugin already installed: %s\n' "$plugin"
+  elif codex plugin add "$plugin" 2>/dev/null || codex plugin add "$alt" 2>/dev/null; then
+    printf 'Codex plugin installed: %s\n' "$plugin"
   else
-    codex plugin add "$plugin"
+    printf 'Codex plugin not offered to this account: %s\n' "$plugin" >&2
+    unavailable+=("$plugin")
   fi
 done
 
@@ -71,4 +83,9 @@ if command -v agent-doctor >/dev/null 2>&1; then
   agent-doctor
 else
   printf 'Bootstrap complete. Restart Codex and Claude, then run agent-doctor.\n'
+fi
+
+if (( ${#unavailable[@]} )); then
+  printf 'Codex plugins not installed: %s\n' "${unavailable[*]}" >&2
+  exit 1
 fi
