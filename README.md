@@ -203,8 +203,9 @@ intentionally machine-local.
 `home/.codex/AGENTS.md` is a symlink to it, and the few agent-specific lines say
 which agent they apply to. A new skill goes in `home/.claude/skills/<name>/`; after
 `git add` and `./install.sh` it is linked whole into `~/.claude/skills/<name>` and
-`~/.agents/skills/<name>`, the user skill folder Codex reads. Links that older
-runs made in `~/.codex/skills` are removed.
+`~/.agents/skills/<name>`, the user skill folder Codex reads. Nothing goes in
+`home/.codex/skills/`, or Codex lists the skill twice. Links that older runs or
+chezmoi made in `~/.codex/skills` are removed.
 
 `~/.codex/config.toml` is seeded once from `seeds/codex-config.toml`, because the
 Codex app rewrites it at runtime with machine-local state (plugin caches, trust
