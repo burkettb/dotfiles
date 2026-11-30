@@ -1,6 +1,6 @@
 ---
 name: frontend-design
-description: Design judgment and an anti-slop review for visual UI work, including websites, landing pages, web apps, dashboards, components, mockups, design concepts, visual polish, UI copy, and design critiques. Use whenever designing, building, restyling, or reviewing an interface, alongside the project's design system or the slate-design-system skill. Keeps the result from looking generic, templated, or AI-generated.
+description: Design judgment and an anti-slop review for visual UI work, including websites, landing pages, web apps, dashboards, components, mockups, design concepts, visual polish, UI copy, and design critiques. Use whenever designing, building, restyling, or reviewing an interface, alongside the project's design system when it has one. Keeps the result from looking generic, templated, or AI-generated.
 ---
 
 # Frontend design
@@ -11,7 +11,7 @@ The goal is an interface that looks designed for this product and audience, not 
 
 1. Brandon's explicit direction.
 2. The project's existing design system, brand, and component conventions. Work inside them; this skill then governs composition, copy, and the review, not tokens.
-3. The slate-design-system skill, when it's installed and the project has no system of its own. Slate owns tokens, components, and voice; this skill owns judgment and the review.
+3. The slate-design-system skill, only when Brandon or the project's plan names Slate. Slate then owns tokens, components, and voice; this skill owns judgment and the review.
 4. Otherwise, pick a direction yourself as described below.
 
 ## Before building
