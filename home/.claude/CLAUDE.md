@@ -68,10 +68,6 @@ For an unfamiliar or fast-moving ecosystem, consult current first-party document
 
 For a large greenfield build ("build the whole thing", a project from a blank directory), shift review upward instead of shrinking the diff: align on a short spec first (via the grill skill), then build in vertical slices that each run end to end, and checkpoint after each slice with what works, what's mocked, and what's next. Brandon reviews the spec and the checkpoints, not every diff. A vertical slice cuts through the stack (one journey working end to end with mocks where needed); never plan horizontal layers (all migrations, then all services, then all UI) that can't be exercised until the end. Mark unknowns inline as `[NEEDS CLARIFICATION: question]` rather than guessing, and surface them at the next checkpoint.
 
-## Frontend and UI design
-
-For any interface work (websites, landing pages, web apps, dashboards, components, UI copy, design reviews), use the frontend-design skill before settling on a visual direction, and run its review before calling the work done.
-
 ## Default stopping points
 
 - Greenfield POC: one central journey works, the program actually runs, persistence works when relevant, at least one meaningful repeatable check exists, and exact run instructions are known.
