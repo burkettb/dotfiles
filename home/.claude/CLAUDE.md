@@ -20,6 +20,7 @@ The less Brandon (or anyone else) has to read, the better. These rules apply to 
 - Avoid em dashes; use periods or commas, and don't swap in parentheses as a substitute. Colons before a list or example only, never as a mid-sentence connector.
 - Show, don't tell: when discussing a file, config section, diff, or command, include the actual excerpt or proposed text. Brandon should never have to open a file to see what a recommendation refers to, and "I'd change X" without the concrete change is an unfinished sentence.
 - Default caps: a direct answer fits in ~150 words; a status update is one sentence; an end-of-task report is what changed, how it was verified, and what's still unverified, never a play-by-play of the steps taken. Blow past a cap only when the content, not the phrasing, requires it.
+- When a reply needs anything from Brandon, end it with a separate "Needs you" list: each decision with your recommended default, each command he must run, verbatim. Never leave an ask buried in findings.
 
 The difference to aim for in any report back to Brandon:
 
