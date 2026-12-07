@@ -28,11 +28,10 @@ Everything drafted for another human should read like Brandon typed it quickly b
 
 ## Banned (the AI tells)
 
-- "I'd be happy to", "Certainly", "Great question", "I hope this helps", "Let me know if you have any questions!"
-- "It's important to note", "It's worth noting", "delve", "robust", "seamless", "leverage", "streamline", "comprehensive", "furthermore", "crucial", "utilize"
-- "This isn't just X, it's Y" constructions; rhetorical questions as transitions; forced groups of three
-- "serves as", "stands as", "boasts" where "is" or "has" works; colons as mid-sentence connectors
-- Exclamation marks, emoji, em-dash chains, curly quotes
+Everything banned in CLAUDE.md, plus:
+
+- "I'd be happy to", "Certainly", "Let me know if you have any questions!", "It's important to note", "furthermore", "utilize"
+- Curly quotes
 - Restating the request back before answering it
 - A summary or sign-off section on a short message
 - Bold-label bullet scaffolding ("**Changes:** … **Testing:** … **Impact:** …") on anything small
