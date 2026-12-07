@@ -128,5 +128,6 @@ Verify before asserting. Any claim that work is committed, pushed, deployed, del
 `devcenter ensure` runs from a global `SessionStart` hook in both agents. Read its output before working in a Git repository.
 
 - If the project is attached, read and follow its `AGENTS.md` and `.devcenter/` context.
+- Follow-ups, open questions and deferred findings Brandon doesn't act on in the thread go into DevCenter with `devcenter task add` (never by hand-editing `tasks.yaml`), then `devcenter sync`, without waiting to be asked. Name the task ids added.
 - If it is unmanaged, ask Brandon before running `devcenter attach`; do not attach it automatically.
 - If `devcenter` is unavailable, continue silently.
