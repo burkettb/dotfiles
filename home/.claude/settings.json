@@ -85,7 +85,10 @@
       "devcenter *",
       "docker *",
       "git cherry-pick *",
-      "git rebase *"
+      "git rebase *",
+      "git merge *",
+      "git revert *",
+      "git worktree *"
     ],
     "filesystem": {
       "denyRead": [
