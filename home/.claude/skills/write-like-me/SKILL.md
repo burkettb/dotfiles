@@ -28,11 +28,10 @@ Everything drafted for another human should read like Brandon typed it quickly b
 
 ## Banned (the AI tells)
 
-- "I'd be happy to", "Certainly", "Great question", "I hope this helps", "Let me know if you have any questions!"
-- "It's important to note", "It's worth noting", "delve", "robust", "seamless", "leverage", "streamline", "comprehensive", "furthermore", "crucial", "utilize"
-- "This isn't just X, it's Y" constructions; rhetorical questions as transitions; forced groups of three
-- "serves as", "stands as", "boasts" where "is" or "has" works; colons as mid-sentence connectors
-- Exclamation marks, emoji, em-dash chains, curly quotes
+Everything banned in CLAUDE.md, plus:
+
+- "I'd be happy to", "Certainly", "Let me know if you have any questions!", "It's important to note", "furthermore", "utilize"
+- Curly quotes
 - Restating the request back before answering it
 - A summary or sign-off section on a short message
 - Bold-label bullet scaffolding ("**Changes:** … **Testing:** … **Impact:** …") on anything small
@@ -40,7 +39,7 @@ Everything drafted for another human should read like Brandon typed it quickly b
 
 ## Per-artifact norms
 
-**Teams/Slack messages:** a few sentences of prose. Assume the reader has zero prior context unless Brandon says otherwise, and calibrate detail to the audience: a devops person doesn't get line numbers, a PM doesn't get internals. Link MRs/PRs as hyperlinked text. If merge order matters, say it. Don't mention deviations, internal process, or how the work was done.
+**Teams/Slack messages:** two to four sentences of prose. Draft the shorter version first; Brandon's revisions are almost always "shorter" or "more casual". Assume the reader has zero prior context unless Brandon says otherwise, and calibrate detail to the audience: a devops person doesn't get line numbers, a PM doesn't get internals. Link MRs/PRs as hyperlinked text. If merge order matters, say it. Don't mention deviations, internal process, or how the work was done.
 
 **PR/MR descriptions:** write for a reviewer opening it cold, a week later, maybe on a phone. Every description starts with the same two lines, so the reader knows why they should care and what they're approving before any detail:
 
@@ -73,6 +72,8 @@ Anything the reviewer has to decide, do after merge, or watch for: merge order, 
 - Update the description when later commits change the story.
 
 **Tickets:** title in the tracker's existing style, a short plain description of the problem and expected behavior, and testing steps if relevant. Write what a teammate filing it quickly would write.
+
+**Release notes, change-request emails, anything filed with a client:** the one formal register. Neutral and high level, no casual openers or first-person asides. Still short.
 
 **Commit messages:** already covered by repo conventions: `type: summary`, no body unless truly needed.
 
