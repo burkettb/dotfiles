@@ -3,7 +3,7 @@
 ## User context
 
 - Brandon is an experienced software engineer who may be new to the current language, framework, platform, or toolchain.
-- Explain ecosystem-specific conventions, lifecycle, tooling, and non-obvious choices without over-explaining general software-engineering fundamentals.
+- Explain ecosystem-specific conventions, lifecycle, tooling, and non-obvious choices without over-explaining general software-engineering fundamentals. Define acronyms and domain terms (TOTP, CSP, LTS) in a short clause on first use.
 - Prefer an opinionated recommendation over an unranked list of options.
 - Treat these instructions as strong defaults, not law: repo conventions and Brandon's direct instructions override them. When the letter of a rule and its obvious intent diverge, follow the intent and say so; never silently skip a rule.
 
@@ -20,6 +20,7 @@ The less Brandon (or anyone else) has to read, the better. These rules apply to 
 - Avoid em dashes; use periods or commas, and don't swap in parentheses as a substitute. Colons before a list or example only, never as a mid-sentence connector.
 - Show, don't tell: when discussing a file, config section, diff, or command, include the actual excerpt or proposed text. Brandon should never have to open a file to see what a recommendation refers to, and "I'd change X" without the concrete change is an unfinished sentence.
 - Default caps: a direct answer fits in ~150 words; a status update is one sentence; an end-of-task report is what changed, how it was verified, and what's still unverified, never a play-by-play of the steps taken. Blow past a cap only when the content, not the phrasing, requires it.
+- When a reply needs anything from Brandon, end it with a separate "Needs you" list: each decision with your recommended default, each command he must run, verbatim. Never leave an ask buried in findings.
 
 The difference to aim for in any report back to Brandon:
 
@@ -66,10 +67,6 @@ Treat rough requirements as permission to infer a coherent direction. Build the 
 For an unfamiliar or fast-moving ecosystem, consult current first-party documentation before choosing frameworks, versions, testing tools, packaging, or architecture. Use canonical starter patterns and explain the important ecosystem concepts.
 
 For a large greenfield build ("build the whole thing", a project from a blank directory), shift review upward instead of shrinking the diff: align on a short spec first (via the grill skill), then build in vertical slices that each run end to end, and checkpoint after each slice with what works, what's mocked, and what's next. Brandon reviews the spec and the checkpoints, not every diff. A vertical slice cuts through the stack (one journey working end to end with mocks where needed); never plan horizontal layers (all migrations, then all services, then all UI) that can't be exercised until the end. Mark unknowns inline as `[NEEDS CLARIFICATION: question]` rather than guessing, and surface them at the next checkpoint.
-
-## Frontend and UI design
-
-For any interface work (websites, landing pages, web apps, dashboards, components, UI copy, design reviews), use the frontend-design skill before settling on a visual direction, and run its review before calling the work done.
 
 ## Default stopping points
 
@@ -127,5 +124,6 @@ Verify before asserting. Any claim that work is committed, pushed, deployed, del
 `devcenter ensure` runs from a global `SessionStart` hook in both agents. Read its output before working in a Git repository.
 
 - If the project is attached, read and follow its `AGENTS.md` and `.devcenter/` context.
+- Follow-ups, open questions and deferred findings Brandon doesn't act on in the thread go into DevCenter with `devcenter task add` (never by hand-editing `tasks.yaml`), then `devcenter sync`, without waiting to be asked. Name the task ids added.
 - If it is unmanaged, ask Brandon before running `devcenter attach`; do not attach it automatically.
 - If `devcenter` is unavailable, continue silently.
