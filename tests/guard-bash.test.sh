@@ -156,6 +156,21 @@ got=$(printf 'not json' | "$hook" | jq -r '.hookSpecificOutput.permissionDecisio
 if [ "$got" = ask ]; then echo "ok    ask  unparseable input"; else echo "FAIL  want ask got ${got:-none}  unparseable input"; fail=1; fi
 got=$(printf '' | "$hook" | jq -r '.hookSpecificOutput.permissionDecision')
 if [ "$got" = ask ]; then echo "ok    ask  empty input"; else echo "FAIL  want ask got ${got:-none}  empty input"; fail=1; fi
+# rule 2: dangerouslyDisableSandbox on an excluded tool only when it is the whole call
+unsb() { # unsb <expect> <command>
+  got=$(jq -cn --arg c "$2" --arg d "$repo" '{tool_input:{command:$c,dangerouslyDisableSandbox:true},cwd:$d}' | "$hook" |
+    jq -r '.hookSpecificOutput.permissionDecision // empty' 2>/dev/null)
+  got=${got:-none}
+  if [ "$got" = "$1" ]; then echo "ok    $1  [unsandboxed] $2"; else echo "FAIL  want $1 got $got  [unsandboxed] $2"; fail=1; fi
+}
+unsb deny "git add -A && git commit -m x"
+unsb deny "git -C $repo commit -m x && git log -1"
+unsb deny "git -C $repo worktree add ../wt fix/x && cd ../wt"
+unsb deny "git merge fix/x; git status"
+unsb none "git -C $repo commit -m x"
+unsb none "cd $repo && git revert HEAD"
+unsb none "git worktree add ../wt fix/x"
+
 # a jq that parses input but can't encode the verdict: the hook must block (exit 2)
 mkdir "$tmp/badjq"
 printf '#!/bin/sh\ncase "$*" in *-cn*) exit 5 ;; esac\nexec %s "$@"\n' "$(command -v jq)" > "$tmp/badjq/jq"

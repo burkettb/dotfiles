@@ -135,11 +135,11 @@ fi
 #    only a leading "cd <dir> &&" or a "git -C <dir>" is tolerated: the harness
 #    resets cwd after every call, so cross-repo work has no other way to target
 #    the repo, and nothing else rides along under the flag.
-excl='(^|[;&|(]|\$\() *(ssh|scp|rsync|gh|glab|devcenter|docker)\b|\bgit +(commit|tag|fetch|pull|push|cherry-pick|rebase)\b'
+excl='(^|[;&|(]|\$\() *(ssh|scp|rsync|gh|glab|devcenter|docker)\b|\bgit +(-C +[^ ;&|]+ +)?(commit|tag|fetch|pull|push|cherry-pick|rebase|merge|revert|worktree)\b'
 compound='&&|\|\||;|\||\$\(|`'
 rest=$(printf '%s' "$cmd" | sed -E 's/^[[:space:]]*cd[[:space:]]+[^;&|]+&&[[:space:]]*//')
 if [ "$off" = "true" ] && printf '%s' "$rest" | grep -Eq "$excl" && printf '%s' "$rest" | grep -Eq "$compound"; then
-  decide deny "This tool is in sandbox.excludedCommands and already runs outside the sandbox when it is the whole call. Re-issue it alone: no && or ; chain, no pipe, no \$( ). A single leading 'cd <repo> &&' or 'git -C <repo>' is fine when the repo is not the working directory. Put git log/status/tail in the next call."
+  decide deny "This tool is in sandbox.excludedCommands and already runs outside the sandbox when it is the whole call. Re-issue it alone: no && or ; chain, no pipe, no \$( ). For another repo, run 'git -C <repo> <verb>' alone with dangerouslyDisableSandbox; a leading 'cd <other dir> &&' keeps the call sandboxed. Put git log/status/tail in the next call."
 fi
 
 # 3. outward or destructive actions get a prompt with context
