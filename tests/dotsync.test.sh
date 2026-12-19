@@ -91,6 +91,17 @@ sync --install-agent >/dev/null
 expect "up to date" "up to date" "$(sync)"
 expect "status empty when clean" "" "$(status)"
 expect "tmux segment empty when clean" "" "$(status --tmux)"
+check "automatic checks cache healthy links" test -f "$state/links-ok"
+rm "$HOME/.zshrc"
+expect "new shells reuse the recent check" "" "$(status --quick)"
+expect "manual status always checks links" "not linked: ~/.zshrc" "$(status)"
+expect "tmux sees a known problem" "links" "$(status --tmux)"
+"$HOME/.dotfiles/install.sh" >/dev/null
+expect "new shell sees repaired links" "" "$(status --quick)"
+touch -t 202001010000 "$state/links-ok"
+rm "$HOME/.zshrc"
+expect "expired check finds a missing link" "links" "$(status --tmux)"
+"$HOME/.dotfiles/install.sh" >/dev/null
 check "records last attempt" test -s "$state/last-attempt"
 check "records last success" test -s "$state/last-success"
 
