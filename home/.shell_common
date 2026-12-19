@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # Common shell configuration for both bash and zsh
 
-# ============================================================================
 # Environment Variables
-# ============================================================================
 
 # UTF-8 locale for glyph/icon rendering
 export LANG=${LANG:-en_US.UTF-8}
@@ -33,43 +31,17 @@ _sock="$HOME/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket
 [ -S "$_sock" ] && export SSH_AUTH_SOCK="$_sock"
 unset _sock
 
-# ============================================================================
 # Aliases
-# ============================================================================
 
-# Listing
-# Smart ls wrapper that translates common ls patterns to eza
+# Keep the usual ls shortcuts and fall back to system ls for unsupported flags.
 ls() {
+    local -a args
     case "$*" in
-        "")
-            # Plain ls - use eza with icons
-            eza --icons --group-directories-first
-            ;;
-        "-lsa"|"-las"|"-als"|"-asl"|"-sal"|"-sla")
-            # ls -lsa (all files with details, including . and ..)
-            eza --icons --group-directories-first -la --total-size
-            ;;
-        "-ltrh"|"-lthr"|"-lrth"|"-lhrt"|"-lhtr"|"-lrht")
-            # ls -ltrh (long, time sorted, reverse, human readable)
-            eza --icons --group-directories-first -l --sort=modified -r
-            ;;
-        "-la"|"-al")
-            # ls -la (all files with details)
-            eza --icons --group-directories-first -la
-            ;;
-        "-l")
-            # ls -l (long format)
-            eza --icons --group-directories-first -l
-            ;;
-        "-a")
-            # ls -a (show hidden)
-            eza --icons --group-directories-first -a
-            ;;
-        *)
-            # For any other combination, try eza first, fall back to real ls if it fails
-            eza --icons --group-directories-first "$@" 2>/dev/null || command ls "$@"
-            ;;
+        -lsa|-las|-als|-asl|-sal|-sla) args=(-la --total-size) ;;
+        -ltrh|-lthr|-lrth|-lhrt|-lhtr|-lrht) args=(-l --sort=modified -r) ;;
+        *) args=("$@") ;;
     esac
+    eza --icons --group-directories-first "${args[@]}" 2>/dev/null || command ls "$@"
 }
 
 # System
@@ -96,11 +68,6 @@ alias python="python3"
 alias pip="pip3"
 alias serve="python -m http.server"
 
-# ============================================================================
-# Functions
-# ============================================================================
-
-
 # Find in files with ripgrep and fzf
 fif() {
     RG_PREFIX="rga --files-with-matches --hidden --glob '!.git/*' --glob '!node_modules/*'"
@@ -115,9 +82,7 @@ fif() {
     nvim "$file"
 }
 
-# ============================================================================
 # Machine-specific configuration
-# ============================================================================
 # Untracked, per machine: work-only aliases, VPN helpers, secrets, anything
 # that shouldn't live in the repo
 [ -f ~/.shell_local ] && source ~/.shell_local
