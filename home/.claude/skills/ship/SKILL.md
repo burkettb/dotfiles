@@ -13,6 +13,6 @@ Brandon has reviewed the changes and said ship. That sentence is his push author
 4. Check what will ship: `git log --oneline origin/main..HEAD` (swap in the repo's default branch). Every listed commit must belong to this work. Anything else, stop and ask before pushing.
 5. Push, as its own command, never chained onto anything else.
 6. Open the PR/MR. Write the title and description through the write-like-me skill: look at the repo's recent PRs first and match their length and shape. Say what changed and why, anything the reviewer should know, and how it was tested if non-obvious. A real PR, not a draft, unless Brandon or the repo says otherwise.
-7. Stop. Report the branch name and the PR link. Don't merge, don't tag, don't deploy, don't start follow-up work.
+7. Stop. Report the branch name and the PR link, and offer the babysit skill to watch it through CI and review. Don't merge, don't tag, don't deploy, don't start follow-up work.
 
 If anything blocks the flow (push rejected, VPN down, conflicts with the base branch), report exactly where it stopped and what state things are in. Don't loop on retries and don't improvise around the blocker.
