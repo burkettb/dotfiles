@@ -60,13 +60,15 @@ unquote() { # unquote <1 to blank strings only for text tools, else 0>
   printf '%s' "$cmd" | LC_ALL=C awk -v picky="$1" '
   BEGIN {
     RS = "\001"
-    text = "^[[:space:]]*(rg|grep|egrep|fgrep|git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+(commit|log|grep|tag|notes)|devcenter[[:space:]]+(task|log)|(gh|glab)[[:space:]]+(pr|mr|issue|search))[[:space:]]"
+    text = "^[[:space:]]*(rg|grep|egrep|fgrep|git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+(commit|log)|devcenter[[:space:]]+(task|log)|(gh|glab)[[:space:]]+(pr|mr|issue|search))[[:space:]]"
   }
   function emit(t) { # tail: what precedes the next quote. here: the current simple command
     gsub(/\n/, " ; ", t); printf "%s", t
-    tail = tail t; if (length(tail) > 40) tail = substr(tail, length(tail) - 39)
+    tail = tail t; gsub(/[[:space:]]+/, " ", tail)
+    if (length(tail) > 40) tail = substr(tail, length(tail) - 39)
     here = here t
-    if (match(here, /.*[;&|()`]/)) here = substr(here, RLENGTH + 1)
+    if (here ~ /[$<>]\(|`/) picky = 2 # the output of $( ) or <( ) can be run, so hide nothing more
+    if (match(here, /.*[;&|]/)) here = substr(here, RLENGTH + 1)
     if (length(here) > 400) here = substr(here, 1, 400)
   }
   { s = s $0 }
@@ -104,7 +106,7 @@ unquote() { # unquote <1 to blank strings only for text tools, else 0>
       if (!closed) { s = q rest; break }
       s = after
       if (tail ~ /(^|[^[:alnum:]_-])(-[A-Za-z]*c|eval)[[:space:]]+(--[[:space:]]+)?$/) emit(" ; " body " ;")
-      else if (body ~ /[[:space:];&|()<>]/ && (!picky || here ~ text)) emit("_")
+      else if (body ~ /[[:space:];&|()<>]/ && (!picky || (picky == 1 && here ~ text))) emit("_")
       else emit(body)
     }
     emit(s)
@@ -159,6 +161,7 @@ cred_path() { # prints the first word that names a protected path
   r=$(home_rel "$cwd") && bases=$r
   printf '%s' "$h" | grep -Eq '(^|[;&|(])[[:space:]]*cd[[:space:]]*($|[;&|)])' && bases="$bases$nl/"
   IFS=$nl
+  set -- $toks
   for t in $toks; do
     case $prev in cd | pushd | -C | --directory)
       case $t in
@@ -170,6 +173,8 @@ cred_path() { # prints the first word that names a protected path
     esac
     prev=$t
   done
+  set -- $# $bases # every word is checked against every folder, which has to fit in the hook timeout
+  [ $(($1 * $#)) -gt 50000 ] && { printf 'too many'; return; }
   for t in $toks; do
     case $t in
       "~" | "~/"*) canon "${t#\~}"; is_secret "$c" && { printf '%s' "$t"; return; } ;;
@@ -179,6 +184,7 @@ cred_path() { # prints the first word that names a protected path
   done
 }
 hit=$(cred_path)
+[ "$hit" = "too many" ] && decide ask "This command names too many folders to check for credential paths in time. Split it up."
 [ -n "$hit" ] && decide deny "Credential store path ($hit). These are denied on purpose; ask Brandon for the non-secret part (profile name, host alias) or ask him to run the command himself."
 
 #    Key and token dumps count only in command position, so a commit message or a

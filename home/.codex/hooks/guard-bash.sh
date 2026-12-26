@@ -25,12 +25,17 @@ guard="$HOME/.claude/hooks/guard-bash.sh"
 input=$(jq -c '.tool_input.command |= (if type == "array" then join(" ") else . end)' 2>/dev/null) && [ -n "$input" ] ||
   blocked "the hook input was empty or unreadable"
 cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // ""') || blocked "the hook input was unreadable"
-out=$(printf '%s' "$input" | GUARD_ACK=1 perl -e 'alarm 4; exec @ARGV or exit 1' "$guard" 2>/dev/null) ||
+# perl kills the guard and anything it started, which would otherwise hold the pipe open
+out=$(printf '%s' "$input" | GUARD_ACK=1 perl -e '
+  my $pid = fork // exit 1;
+  if (!$pid) { setpgrp; exec @ARGV or exit 1 }
+  $SIG{ALRM} = sub { kill "KILL", -$pid; exit 1 };
+  alarm 4; waitpid $pid, 0; exit($? ? 1 : 0)' "$guard" 2>/dev/null) ||
   blocked "the guard script failed or took too long"
 if [ "$out" = checked ]; then
   decision="" out=""
 else
-  decision=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // empty' 2>/dev/null)
+  decision=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // empty' 2>/dev/null) || decision=""
   case $decision in ask | deny) ;; *) blocked "the guard gave no clear verdict" ;; esac
 fi
 reason=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecisionReason // empty' 2>/dev/null)

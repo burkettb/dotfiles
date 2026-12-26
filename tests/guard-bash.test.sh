@@ -204,10 +204,14 @@ check ask  fix/x "x='terraform apply'; eval \"\$x\""
 check ask  fix/x "printf '%s' 'terraform apply' | sudo sh"
 check ask  fix/x "node -e \"require('child_process').execSync('terraform apply')\""
 check ask  fix/x "git submodule foreach 'terraform apply'"
+check ask  fix/x "git grep --open-files-in-pager='terraform apply; :' foo"
+check ask  fix/x "bash <(git log -1 --format='terraform apply')"
+check ask  fix/x "eval \$(git log -1 --format='terraform apply')"
 check ask  fix/x "rg 'x y' notes && watch 'terraform apply'"
 check deny fix/x 'echo "$(date)"; bash -c '"'gh auth token'"
 check deny fix/x "echo \$'ok'; bash -c 'gh auth token'"
 check deny fix/x "bash -c -- 'gh auth token'"
+check deny fix/x "bash -c                                                  'gh auth token'"
 check deny fix/x "cat <<EOF
 hello
 EOF
@@ -247,6 +251,7 @@ check_long ask  "terraform apply on the last line" "$long
 terraform apply"
 check_long ask  "many git -C calls" "$(awk 'BEGIN { for (i = 0; i < 1000; i++) print "git -C . status" }')
 terraform apply"
+check_long ask  "450 different folders" "$(awk 'BEGIN { for (i = 0; i < 450; i++) print "git -C dir" i " status --short --branch" }')"
 check_long none "60 different folders" "$(awk 'BEGIN { for (i = 0; i < 60; i++) print "git -C dir" i " status --short --branch" }')"
 
 # the Codex adapter denies when it can't get a verdict
@@ -272,6 +277,15 @@ printf '#!/bin/sh\necho "{}"\n' > "$guard"
 codex_says deny "guard prints empty JSON" ls
 printf '#!/bin/sh\nwhile :; do :; done\n' > "$guard"
 codex_says deny "guard hangs" ls
+printf '#!/bin/sh\nsleep 6\necho checked\n' > "$guard"
+SECONDS=0
+codex_says deny "guard waits on a child" ls
+if [ "$SECONDS" -lt 5 ]; then echo "ok    denied in ${SECONDS}s, before the hook timeout"; else echo "FAIL  denial took ${SECONDS}s"; fail=1; fi
+cat > "$guard" <<'EOF'
+#!/bin/sh
+echo '{"hookSpecificOutput":{"permissionDecision":"deny"}} garbage'
+EOF
+codex_says deny "guard prints a verdict and garbage" ls
 sed '/^export PATH=/d' "$adapter" > "$tmp/nojq/adapter"
 got=$(printf '{"tool_input":{"command":"ls"}}' | HOME="$tmp/home" PATH="$tmp/nojq" /bin/bash "$tmp/nojq/adapter" | jq -r '.hookSpecificOutput.permissionDecision')
 if [ "$got" = deny ]; then echo "ok    deny  [codex] no jq on PATH"; else echo "FAIL  want deny got ${got:-none}  [codex] no jq on PATH"; fail=1; fi
