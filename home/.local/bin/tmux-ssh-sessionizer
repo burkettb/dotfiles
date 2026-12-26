@@ -1,34 +1,25 @@
 #!/usr/bin/env bash
 
-# Parse SSH config to find hosts
+# Keep literal aliases in config order, even on lines that also have patterns.
 parse_ssh_hosts() {
-    # Get hosts from SSH config files
-    ssh_config_files=(
-        "$HOME/.ssh/config"
-        "/etc/ssh/ssh_config"
-    )
-    
-    local hosts=()
-    
-    for config_file in "${ssh_config_files[@]}"; do
-        if [[ -f "$config_file" ]]; then
-            # Extract Host entries, excluding wildcards and comments
-            while IFS= read -r line; do
-                if [[ $line =~ ^[[:space:]]*Host[[:space:]]+([^*#]+) ]]; then
-                    host="${BASH_REMATCH[1]}"
-                    # Clean up whitespace and split multiple hosts
-                    for h in $host; do
-                        if [[ ! "$h" =~ [\*\?] ]]; then  # Exclude wildcards
-                            hosts+=("$h")
-                        fi
-                    done
-                fi
-            done < "$config_file"
-        fi
+    local file files=()
+    for file in "$HOME/.ssh/config" "/etc/ssh/ssh_config"; do
+        [[ -f $file ]] && files+=("$file")
     done
-    
-    # Remove duplicates and sort
-    printf '%s\n' "${hosts[@]}" | sort -u
+    (( ${#files[@]} )) || return 0
+
+    awk '
+        sub(/^[[:space:]]*[Hh][Oo][Ss][Tt]([[:space:]]*=|[[:space:]]+)/, "") {
+            sub(/#.*/, "")
+            sub(/\r$/, "")
+            for (i = 1; i <= NF; i++) {
+                host = $i
+                if (host ~ /^".*"$/) host = substr(host, 2, length(host) - 2)
+                if (host == "" || host ~ /^!/ || host ~ /[*?]/ || seen[host]++) continue
+                print host
+            }
+        }
+    ' "${files[@]}"
 }
 
 # Function to setup SSH session with proper window behavior
@@ -61,7 +52,7 @@ else
         exit 1
     fi
     
-    selected=$(echo "$hosts" | fzf --prompt="SSH Host: " --height=40% --border)
+    selected=$(printf '%s\n' "$hosts" | fzf --prompt="SSH Host: " --height=40% --border)
 fi
 
 if [[ -z $selected ]]; then
