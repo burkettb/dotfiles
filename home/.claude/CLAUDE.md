@@ -10,6 +10,7 @@
 - Questions and exploration are read-only. Show proposed changes in chat and wait for me to ask for edits.
 - Make the smallest reviewable change. Follow repo conventions. “Your call” gives you discretion within the requested scope.
 - Decide reversible details yourself. Ask about consequential ambiguity, cost, privacy or risk. Use `grill` for substantial design decisions.
+- Use subagents whenever they would help. You don't need to ask.
 - For prototypes, build one runnable path. For larger builds, agree on a short spec first, then deliver working slices. Identify mocks and assumptions.
 
 ## Verification
