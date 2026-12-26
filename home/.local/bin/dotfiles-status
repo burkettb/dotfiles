@@ -63,7 +63,7 @@ if counts=$(git -C "$repo" rev-list --left-right --count 'HEAD...origin/main' 2>
         (( behind == 1 )) && n="1 commit" || n="$behind commits"
         tip=$(git -C "$repo" rev-parse --short origin/main)
         review="~/.dotfiles is $n behind main: review with git -C ~/.dotfiles log -p HEAD..$tip"
-        [[ -n $branch ]] && review+=", then dotsync --apply $tip"
+        [[ $branch == main ]] && review+=", then dotsync --apply $tip"
         notes+=("$review")
         marks+=("↓$behind")
     fi
