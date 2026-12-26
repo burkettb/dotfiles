@@ -46,7 +46,14 @@ Argo’s `agent-box` check expects `sandbox_mode = "danger-full-access"` in
 That grants full machine access. Keep the sandbox unless you intend to grant it.
 
 Claude is a separate decision. The [optional Claude settings](../seeds/claude-agent-box.json)
-disable its sandbox. The installer never applies them.
+disable its sandbox. The installer never applies them. To turn them on:
+
+```sh
+sudo cp ~/.dotfiles/seeds/claude-agent-box.json "/Library/Application Support/ClaudeCode/managed-settings.json"
+```
+
+With the sandbox off, an agent can edit its own deny rules and guard hook, so
+treat both as advice.
 
 The installer records `argo` in `~/.config/dotfiles/host` and adds only the
 files under `hosts/argo/`. The machine notes tell agents you're on Iris.
