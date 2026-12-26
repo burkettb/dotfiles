@@ -77,6 +77,23 @@ if (( ${#matches[@]} )); then
             exec tmux switch-client -t="$name"
         fi
     done
+
+    # Earlier numbered sessions may have closed. Pick the lowest remaining one.
+    prefix="${names[2]}_"
+    lowest=
+    for session in "${matches[@]}"; do
+        [[ $session == "$prefix"* ]] || continue
+        suffix=${session#"$prefix"}
+        [[ $suffix =~ ^([2-9]|[1-9][0-9]+)$ ]] || continue
+        # Compare decimal strings so a long suffix can't overflow Bash integers.
+        if [[ -z $lowest || ${#suffix} -lt ${#lowest} ||
+              ( ${#suffix} -eq ${#lowest} && $suffix < $lowest ) ]]; then
+            lowest=$suffix
+        fi
+    done
+    if [[ -n $lowest ]]; then
+        exec tmux switch-client -t="$prefix$lowest"
+    fi
     exec tmux switch-client -t="${matches[0]}"
 fi
 

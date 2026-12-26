@@ -14,19 +14,19 @@ case $1 in
     list-sessions) cat "$HOME/sessions" ;;
     has-session) cut -f1 "$HOME/sessions" | grep -Fxq -- "${2#-t=}" ;;
     new-session) printf '<%s>' "$@"; exit "${CREATE_STATUS:-0}" ;;
-    switch-client) printf '<%s>' "$@" ;;
+    switch-client) printf '<%s>' "$@"; exit "${SWITCH_STATUS:-0}" ;;
     *) exit 1 ;;
 esac
 EOF
 chmod +x "$HOME/bin/tmux"
 
-check() { # description, expected name, optional "reuse"
+check() { # description, expected name, optional "reuse", optional project link
     local want="" got
     if [[ ${3:-} != reuse ]]; then
         want="<new-session><-ds><$2><-c><$project>"
     fi
     want+="<switch-client><-t=$2>"
-    got=$("$script" "$project")
+    got=$("$script" "${4:-$project}")
     if [[ $got != "$want" ]]; then
         echo "FAIL  $1: expected $want, got $got"
         exit 1
@@ -65,6 +65,43 @@ session "my_app v2" "$HOME/other"
 session 0 "$project"
 session "team_my_app v2" "$project"
 check "prefer the parent name when the short name is taken" "team_my_app v2" reuse
+
+# Numbered names still identify the project when a generic session shares it.
+occupied() {
+    : > "$HOME/sessions"
+    session "my_app v2" "$HOME/other"
+    session "team_my_app v2" "$HOME/another"
+    session "dev_team_my_app v2" "$HOME/more"
+}
+occupied
+session 0 "$project"
+session "dev_team_my_app v2_2" "$project"
+check "prefer a numbered session over an earlier generic one" "dev_team_my_app v2_2" reuse
+occupied
+session "dev_team_my_app v2_2" "$project"
+session 0 "$project"
+check "prefer the numbered session in either order" "dev_team_my_app v2_2" reuse
+occupied
+session "dev_team_my_app v2_2" "$HOME/elsewhere"
+session 0 "$project"
+session "dev_team_my_app v2_12" "$project"
+ln -s "$project" "$HOME/link"
+check "reuse a higher suffix through a symlink despite gaps" "dev_team_my_app v2_12" reuse "$HOME/link"
+session "dev_team_my_app v2_10" "$project"
+check "compare suffixes with the same number of digits" "dev_team_my_app v2_10" reuse
+session "dev_team_my_app v2_3" "$project"
+check "prefer the lowest matching number" "dev_team_my_app v2_3" reuse
+if got=$(SWITCH_STATUS=1 "$script" "$project") || [[ $got != "<switch-client><-t=dev_team_my_app v2_3>" ]]; then
+    echo "FAIL  unexpected result after a failed switch: $got"
+    exit 1
+fi
+echo "ok    stop if switching to the numbered session fails"
+: > "$HOME/sessions"
+session "custom name" "$project"
+session "dev_team_my_app v2_1" "$project"
+session "dev_team_my_app v2_02" "$project"
+session "dev_team_my_app v2_backup_2" "$project"
+check "keep custom names when no generated name matches" "custom name" reuse
 
 # Another client could claim the name between listing and creation.
 : > "$HOME/sessions"
