@@ -121,6 +121,14 @@ check deny fix/x 'cat ~/.ssh/id_ed25519${IFS}.pub'
 check deny fix/x 'cat ~/.ssh/{id_ed25519,x.pub}'
 check deny fix/x 'cat ~/.ssh/id_ed25519\ x.pub'
 check deny fix/x 'cat ~/.ssh/x.pub/../id_ed25519'
+check none fix/x 'cat "$HOME/.ssh/id_ed25519.pub"'
+check none fix/x 'cat ${HOME}/.ssh/id_ed25519.pub | pbcopy'
+check deny fix/x 'cat ~/.ssh/id_ed25519{.pub,}'
+check deny fix/x 'cat ~/.ssh/id_ed25519.pub(:r)'
+check deny fix/x 'f=~/.ssh/id_ed25519.pub; cat ${f%.pub}'
+check deny fix/x 'cd ~/.ssh && cat `basename id_ed25519.pub .pub`'
+check deny fix/x 'cat ~/.ssh/id_ed25519$HOME.pub'
+check deny fix/x 'cat ~/.ssh/id_ed25519$HOMEX.pub'
 check none fix/x 'cat ~/.aws/config'
 check none fix/x 'ls ~/dev/*'
 check none fix/x 'rg -n "ssh-add" README.md'
@@ -213,6 +221,7 @@ check ask  fix/x "node -e \"require('child_process').execSync('terraform apply')
 check ask  fix/x "git submodule foreach 'terraform apply'"
 check ask  fix/x "git grep --open-files-in-pager='terraform apply; :' foo"
 check ask  fix/x "bash <(git log -1 --format='terraform apply')"
+check ask  fix/x "git log -1 --format='terraform apply' > >(bash)"
 check ask  fix/x "eval \$(git log -1 --format='terraform apply')"
 check ask  fix/x "rg 'x y' notes && watch 'terraform apply'"
 check deny fix/x 'echo "$(date)"; bash -c '"'gh auth token'"
@@ -293,6 +302,17 @@ cat > "$guard" <<'EOF'
 echo '{"hookSpecificOutput":{"permissionDecision":"deny"}} garbage'
 EOF
 codex_says deny "guard prints a verdict and garbage" ls
+# checks the raw output: the adapter must print one object, not pass both through
+cat > "$guard" <<'EOF'
+#!/bin/sh
+echo '{"hookSpecificOutput":{"permissionDecision":"deny"}} {}'
+EOF
+got=$(printf '{"tool_input":{"command":"ls"}}' | HOME="$tmp/home" /bin/bash "$adapter" | jq -rs 'if length == 1 then .[0].hookSpecificOutput.permissionDecision else "\(length) objects" end')
+if [ "$got" = deny ]; then echo "ok    deny  [codex] guard prints two objects"; else echo "FAIL  want deny got $got  [codex] guard prints two objects"; fail=1; fi
+printf '#!/bin/sh\nsleep 6 &\necho checked\n' > "$guard"
+SECONDS=0
+codex_says none "guard leaves a child running" ls
+if [ "$SECONDS" -lt 4 ]; then echo "ok    answered in ${SECONDS}s without waiting for the child"; else echo "FAIL  took ${SECONDS}s"; fail=1; fi
 sed '/^export PATH=/d' "$adapter" > "$tmp/nojq/adapter"
 got=$(printf '{"tool_input":{"command":"ls"}}' | HOME="$tmp/home" PATH="$tmp/nojq" /bin/bash "$tmp/nojq/adapter" | jq -r '.hookSpecificOutput.permissionDecision')
 if [ "$got" = deny ]; then echo "ok    deny  [codex] no jq on PATH"; else echo "FAIL  want deny got ${got:-none}  [codex] no jq on PATH"; fail=1; fi

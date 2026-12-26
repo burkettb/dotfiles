@@ -120,7 +120,11 @@ acts=$(unquote 1)
 #    ~, then each word is checked as a home path, or, when the call runs in or cds
 #    into a home directory, as a path relative to it. ~/.ssh/config, known_hosts and
 #    ~/.aws/config stay readable on purpose. A glob is denied when it could expand
-#    to a protected path.
+#    to a protected path. Public keys (~/.ssh/*.pub) are readable only when the whole
+#    command has no $, (, { or backtick besides $HOME: the shell could use those to
+#    turn a .pub name into the private key.
+plain=1
+printf '%s' "$one" | sed -E 's/\$(HOME|\{HOME\})([^A-Za-z0-9_]|$)/\2/g' | grep -q '[$({`]' && plain=""
 protected=".aws/credentials .aws/sso .aws/cli .ssh/id_ .gnupg .docker/config.json .netrc .git-credentials .npmrc .pypirc Library/Keychains .codex/auth.json .config/gh/hosts.yml .t3/userdata/secrets .local/share/atuin .kube .config/gcloud"
 canon() { # canon <home-relative path>: sets c to the path with . and .. resolved
   local IFS=/ seg
@@ -138,7 +142,7 @@ is_secret() { # is_secret <canonical home-relative path>
   case $p in
     .aws/config | .ssh/config | .ssh/known_hosts | .ssh/known_hosts.old) return 1 ;;
     .ssh/*[!A-Za-z0-9._*@+-]*.pub) ;; # id_x$IFS.pub could expand to the private key
-    .ssh/*.pub) return 1 ;;
+    .ssh/*.pub) [ -n "$plain" ] && return 1 ;;
   esac
   case $p in
     .aws | .aws/* | .ssh | .ssh/* | .gnupg | .gnupg/* | .kube | .kube/* | .config/gcloud | .config/gcloud/* | \
@@ -189,6 +193,9 @@ cred_path() { # prints the first word that names a protected path
 }
 hit=$(cred_path)
 [ "$hit" = "too many" ] && decide ask "This command names too many folders to check for credential paths in time. Split it up."
+case $hit in
+  *.pub) [ -z "$plain" ] && decide deny "Public key path ($hit) in a command that uses \$, (, { or a backtick, which could turn it into the private key. Re-issue it as a plain command that only reads the public key." ;;
+esac
 [ -n "$hit" ] && decide deny "Credential store path ($hit). These are denied on purpose; ask Brandon for the non-secret part (profile name, host alias) or ask him to run the command himself."
 
 #    Key and token dumps count only in command position, so a commit message or a
@@ -215,8 +222,8 @@ outward='\bssh\b.*\b(sudo|rsync|rm |mv |cp |chown|chmod|systemctl|nohup|tee )'
 outward="$outward"'|\baws +(ec2 +(start|stop|reboot|terminate|modify|create|delete)|ecs +(update|run-task|stop-task|create|delete|register|deregister)|rds +(modify|delete|reboot|restore|create|start|stop)|iam +(create|put|attach|detach|delete|update|add|remove)|s3 +(rm|sync|cp|mv|rb)|s3api +(put|delete|create)|secretsmanager +(put|update|create|delete|rotate)|ssm +(put|delete|send-command|start-automation)|lambda +(invoke|update|create|delete)|wafv2 +(update|associate|disassociate|create|delete|put)|elbv2 +(create|modify|delete|register|deregister|set)|scheduler +(create|update|delete)|cloudformation +(create|update|delete|deploy)|eks +(update|create|delete)|route53 +change)'
 outward="$outward"'|\b(terraform|tofu)( +-chdir=[^ ]+)? +(apply|destroy|import)|\bgh +pr +(close|reopen|merge)|\bglab +mr +(close|merge|reopen)|\bglab +api +.*(--method|-X) +(PUT|DELETE)'
 outward="$outward"'|\bgit +(branch +-D|stash +drop|reset +--hard|rebase +--root|filter-repo|filter-branch)'
-# a pipe into a shell can run text that a search tool printed
-printf '%s' "$cmdpos" | grep -Eq '\|[^;&|]*\b(ba|z|da|k)?sh\b' && acts=$flat
+# a pipe or >( ) into a shell can run text that a search tool printed
+printf '%s' "$cmdpos" | grep -Eq '(\||>\()[^;&|]*\b(ba|z|da|k)?sh\b' && acts=$flat
 if printf '%s' "$acts" | grep -Eq "$outward"; then
   decide ask "Outward or destructive action. Name the approved plan step it belongs to before Brandon confirms."
 fi
