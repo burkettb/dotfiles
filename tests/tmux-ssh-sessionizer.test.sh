@@ -23,11 +23,13 @@ Host prod-* staging
     HostName ignored
 # Host commented
 Host * alpha !excluded web? beta # ignore these
+Host "prod-#*" preview
+Host '!hidden' 'build' # skip
 EOF
 printf '\thOsT\t staging  gamma\tdelta\r\n' >> .ssh/config
 printf 'Host = alpha "!hidden" "last"' > system_config
 bash sessionizer
-printf '%s\n' staging alpha beta gamma delta last > expected
+printf '%s\n' staging alpha beta preview build gamma delta last > expected
 diff -u expected choices
 echo "ok    only literal aliases reach the picker, in first-seen order"
 
