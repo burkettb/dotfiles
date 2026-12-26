@@ -46,7 +46,7 @@ Write the rubric to a file (scratchpad, or `.devcenter/panel/` when it exists) a
 
 ## 3. Review
 
-Run the project's checks first. Don't spend the panel on red work: fix it or report it.
+Run the project's checks first. Don't spend the panel on red work: in loop mode fix it, otherwise report it and stop.
 
 Start one `delegate_task` per reviewer, all in parallel, with `role: review`, using the brief in `reviewer-brief.md`. Every review and re-review is a new `delegate_task`. Reviewers get the artifact, the rubric file and the depth. In loop rounds they also get the open finding IDs. They never get your rationale, your summary of the fixes, or another reviewer's output. Wait for the results; don't poll.
 
@@ -80,7 +80,7 @@ When you verify a finding as wrong, mark it disputed and send the reviewer only 
 Stop when one of these happens:
 - **Done**: every reviewer marks every criterion PASS or UNPROVABLE, and no BLOCKER or ISSUE is open. UNPROVABLE counts only when proving it needs something out of reach, such as real users, real hardware or VoiceOver. List each one as unverified.
 - **Worse round**: more failing criteria or a new BLOCKER. Revert to the best snapshot and try a different fix. Two worse rounds in a row stop the loop.
-- **Scope growth**: before round 1, record the commit the work started from and `git diff --shortstat <commit>`. Rerun it after each round's snapshot; a bare `git diff` is empty once the round is committed. For files outside git, compare with the round-0 copy. If review fixes grew it by more than about a third, or added a helper, option or test file nobody asked for, stop and show Brandon. Never add code just to lift a score.
+- **Scope growth**: before round 1, commit the work as it stands, new files included, and record `git diff --shortstat <base>...HEAD`, where `<base>` is the branch it will merge into. Rerun that after each round's snapshot, and record it again if you rebase. For files outside git, compare with the round-0 copy. If review fixes grew it by more than about a third, or added a helper, option or test file nobody asked for, stop and show Brandon. Never add code just to lift a score.
 - **Pivot check**: two rounds pass with no criterion flipping to PASS, or the direction verdict says pivot. Build a cheap spike of the highest-ceiling alternative in a separate file or worktree, never over the current work. Score it with the same panel and rubric. Then stop and show Brandon both, side by side. Pivoting is his call.
 - **Round cap**: `--rounds` (default 4) runs out. If the last round still flipped criteria to PASS, ask Brandon whether to extend by 2 rounds. Otherwise report where it stands.
 
