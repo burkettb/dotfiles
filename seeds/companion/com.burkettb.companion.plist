@@ -6,7 +6,9 @@ Admin UI: port 8000 on all interfaces. Config lives in the default
 ~/Library/Preferences/companion-nodejs/. Install the app with
 `brew install --cask companion`. The node version comes from the app's
 package.json so a brew upgrade that moves to a new runtime keeps working.
-Load: launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.burkettb.companion.plist
+Copy it in (a real file, not a link: launchd may skip a symlinked plist), then load:
+  cp ~/.dotfiles/seeds/companion/com.burkettb.companion.plist ~/Library/LaunchAgents/
+  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.burkettb.companion.plist
 -->
 <plist version="1.0">
 <dict>
