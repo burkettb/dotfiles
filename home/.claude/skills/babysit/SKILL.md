@@ -15,12 +15,12 @@ Without T3's watch tools, check once with `gh pr checks <pr>` and `gh pr view <p
 
 ## Each wake
 
-- Act only on checks and comments newer than the last push.
+- Read checks for the current head only. Handle every comment that's still unresolved or unanswered, even if it's older than the last push.
 - Verify every bot finding against the code. Fix real ones with the smallest change, prove it, commit under the repo's conventions, and push as its own command.
 - Failing check: read its log (`ci_logs`) and tell a real break from a flake. Rerun a suspected flake once (`ci_rerun`); a second failure is real.
 - False positive or low-value bot ask: reply with one line of evidence (`file:line` or command output), then resolve the thread.
 - Human comment: draft the reply or the fix in chat and stop for Brandon. Never post to people.
-- If fixes grow the diff noticeably past what shipped (`git diff --shortstat`), stop and ask.
+- Record `git diff --shortstat origin/<base>...HEAD` before the first fix. If committed fixes grow it noticeably past that, stop and ask.
 
 ## Ready
 
