@@ -100,7 +100,8 @@
       ],
       "allowRead": [
         "~/.ssh/config",
-        "~/.ssh/known_hosts"
+        "~/.ssh/known_hosts",
+        "~/.ssh/*.pub"
       ],
       "denyWrite": [
         "~/.dotfiles/home/.claude/settings.json",

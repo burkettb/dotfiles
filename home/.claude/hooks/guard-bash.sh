@@ -137,6 +137,10 @@ is_secret() { # is_secret <canonical home-relative path>
   local p=$1 pre q IFS=' '
   case $p in
     .aws/config | .ssh/config | .ssh/known_hosts | .ssh/known_hosts.old) return 1 ;;
+    .ssh/*[!A-Za-z0-9._*@+-]*.pub) ;; # id_x$IFS.pub could expand to the private key
+    .ssh/*.pub) return 1 ;;
+  esac
+  case $p in
     .aws | .aws/* | .ssh | .ssh/* | .gnupg | .gnupg/* | .kube | .kube/* | .config/gcloud | .config/gcloud/* | \
       Library/Keychains | Library/Keychains/* | .t3/userdata/secrets | .t3/userdata/secrets/* | \
       .local/share/atuin | .local/share/atuin/* | .docker/config.json | .netrc | .git-credentials | \
