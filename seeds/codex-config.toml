@@ -66,5 +66,15 @@ glob_scan_max_depth = 20
 "**/*.p12" = "deny"
 "**/*.pfx" = "deny"
 
+# Network stays blocked except the managed proxy (no domains allowed); this lets
+# sandboxed commands reach only Secretive's agent socket so git can sign.
+# Needs [features] network_proxy; the socket entry alone is ignored (openai/codex#25416).
+[permissions.safe-workspace.network]
+enabled = true
+
+[permissions.safe-workspace.network.unix_sockets]
+"__HOME__/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh" = "allow"
+
 [features]
 multi_agent = true
+network_proxy = true
