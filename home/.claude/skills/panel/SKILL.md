@@ -46,12 +46,15 @@ Write the rubric to a file (scratchpad, or `.devcenter/panel/` when it exists) a
 
 ## 3. Review
 
+Run the project's checks first. Don't spend the panel on red work: fix it or report it.
+
 Start one `delegate_task` per reviewer, all in parallel, with `role: review`, using the brief in `reviewer-brief.md`. Every review and re-review is a new `delegate_task`. Reviewers get the artifact, the rubric file and the depth. In loop rounds they also get the open finding IDs. They never get your rationale, your summary of the fixes, or another reviewer's output. Wait for the results; don't poll.
 
 ## 4. Merge and verify
 
 - Deduplicate. A problem two or more reviewers flagged on their own ranks first.
 - Verify before reporting. Light: check every BLOCKER and everything that goes in the top fixes list against the artifact. Heavy: check every BLOCKER and ISSUE. If you can't confirm one, keep it and label it unverified. Drop it only when the artifact contradicts it, and say why.
+- Regrade severity yourself. A rare edge case, a different code path, or a bare "add a test" is a NIT whatever the reviewer called it, unless it names the realistic regression and why existing checks miss it.
 - When reviewers split by 2 or more points on a category, report both scores and the reason they differ. Don't average the disagreement away.
 - Reject scores that don't match the findings. A score below target needs at least one finding behind it. A score at or above target can't sit next to an open BLOCKER or ISSUE in the same category.
 
@@ -72,9 +75,12 @@ Each round:
 3. Snapshot the round: a local commit on a working branch in git (never push), or a copied file otherwise. That makes it possible to revert to the best round.
 4. Re-review with new reviewer tasks. Each reviewer settles every prior ID as fixed, open or worse, and adds new findings.
 
+When you verify a finding as wrong, mark it disputed and send the reviewer only the evidence (`file:line`, command output), never your reasoning. A disputed finding re-raised without new evidence goes to Brandon instead of blocking Done.
+
 Stop when one of these happens:
 - **Done**: every reviewer marks every criterion PASS or UNPROVABLE, and no BLOCKER or ISSUE is open. UNPROVABLE counts only when proving it needs something out of reach, such as real users, real hardware or VoiceOver. List each one as unverified.
 - **Worse round**: more failing criteria or a new BLOCKER. Revert to the best snapshot and try a different fix. Two worse rounds in a row stop the loop.
+- **Scope growth**: after each round, compare `git diff --shortstat` to round 0. If review fixes grew it by more than about a third, or added a helper, option or test file nobody asked for, stop and show Brandon. Never add code just to lift a score.
 - **Pivot check**: two rounds pass with no criterion flipping to PASS, or the direction verdict says pivot. Build a cheap spike of the highest-ceiling alternative in a separate file or worktree, never over the current work. Score it with the same panel and rubric. Then stop and show Brandon both, side by side. Pivoting is his call.
 - **Round cap**: `--rounds` (default 4) runs out. If the last round still flipped criteria to PASS, ask Brandon whether to extend by 2 rounds. Otherwise report where it stands.
 
