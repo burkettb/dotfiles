@@ -22,11 +22,15 @@ git -C "$tmp/repo" tag v1.0
 repo="$tmp/repo"
 
 fail=0
+verdict() { # verdict <hook input> <hook command...>: ask, deny, none, or broken if the hook failed
+  local input=$1 out; shift
+  out=$(printf '%s' "$input" | "$@" 2>/dev/null) || { echo broken; return; }
+  [ -n "$out" ] || { echo none; return; }
+  printf '%s' "$out" | jq -er '.hookSpecificOutput.permissionDecision' 2>/dev/null || echo broken
+}
 check() { # check <expect: ask|deny|none> <branch> <command>
   git -C "$repo" checkout -q -B "$2"
-  out=$(jq -cn --arg c "$3" --arg d "$repo" '{tool_input:{command:$c},cwd:$d}' | "$hook")
-  got=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // empty' 2>/dev/null)
-  got=${got:-none}
+  got=$(verdict "$(jq -cn --arg c "$3" --arg d "$repo" '{tool_input:{command:$c},cwd:$d}')" "$hook")
   if [ "$got" = "$1" ]; then echo "ok    $1  [$2] $3"; else echo "FAIL  want $1 got $got  [$2] $3"; fail=1; fi
 }
 
@@ -110,6 +114,21 @@ check deny fix/x 'gh auth status --show-token'
 # readable on purpose, and prose that names a key tool
 check none fix/x 'cat ~/.ssh/config'
 check none fix/x 'cat ~/.ssh/known_hosts'
+check none fix/x 'cat ~/.ssh/id_ed25519.pub'
+check none fix/x 'ls ~/.ssh/*.pub'
+check deny fix/x 'cat ~/.ssh/id_ed25519.pub ~/.ssh/id_ed25519'
+check deny fix/x 'cat ~/.ssh/id_ed25519${IFS}.pub'
+check deny fix/x 'cat ~/.ssh/{id_ed25519,x.pub}'
+check deny fix/x 'cat ~/.ssh/id_ed25519\ x.pub'
+check deny fix/x 'cat ~/.ssh/x.pub/../id_ed25519'
+check none fix/x 'cat "$HOME/.ssh/id_ed25519.pub"'
+check none fix/x 'cat ${HOME}/.ssh/id_ed25519.pub | pbcopy'
+check deny fix/x 'cat ~/.ssh/id_ed25519{.pub,}'
+check deny fix/x 'cat ~/.ssh/id_ed25519.pub(:r)'
+check deny fix/x 'f=~/.ssh/id_ed25519.pub; cat ${f%.pub}'
+check deny fix/x 'cd ~/.ssh && cat `basename id_ed25519.pub .pub`'
+check deny fix/x 'cat ~/.ssh/id_ed25519$HOME.pub'
+check deny fix/x 'cat ~/.ssh/id_ed25519$HOMEX.pub'
 check none fix/x 'cat ~/.aws/config'
 check none fix/x 'ls ~/dev/*'
 check none fix/x 'rg -n "ssh-add" README.md'
@@ -158,9 +177,7 @@ got=$(printf '' | "$hook" | jq -r '.hookSpecificOutput.permissionDecision')
 if [ "$got" = ask ]; then echo "ok    ask  empty input"; else echo "FAIL  want ask got ${got:-none}  empty input"; fail=1; fi
 # rule 2: dangerouslyDisableSandbox on an excluded tool only when it is the whole call
 unsb() { # unsb <expect> <command>
-  got=$(jq -cn --arg c "$2" --arg d "$repo" '{tool_input:{command:$c,dangerouslyDisableSandbox:true},cwd:$d}' | "$hook" |
-    jq -r '.hookSpecificOutput.permissionDecision // empty' 2>/dev/null)
-  got=${got:-none}
+  got=$(verdict "$(jq -cn --arg c "$2" --arg d "$repo" '{tool_input:{command:$c,dangerouslyDisableSandbox:true},cwd:$d}')" "$hook")
   if [ "$got" = "$1" ]; then echo "ok    $1  [unsandboxed] $2"; else echo "FAIL  want $1 got $got  [unsandboxed] $2"; fail=1; fi
 }
 unsb deny "git add -A && git commit -m x"
@@ -179,5 +196,125 @@ sed "s|^export PATH=.*|export PATH=\"$tmp/badjq:\$PATH\"|" "$hook" > "$tmp/badjq
 jq -cn '{tool_input:{command:"git push origin main"},cwd:"/"}' | /bin/bash "$tmp/badjq/hook" >/dev/null 2>&1
 rc=$?
 if [ "$rc" = 2 ]; then echo "ok    exit 2  verdict encoding fails"; else echo "FAIL  want exit 2 got $rc  verdict encoding fails"; fail=1; fi
+
+# outward actions: running one asks, naming one in quoted text does not
+check ask  fix/x 'terraform apply'
+check ask  fix/x '"terraform" apply'
+check ask  fix/x 'cd infra && tofu -chdir=prod apply'
+check ask  fix/x 'git reset --hard HEAD~1'
+check ask  fix/x 'bash -c "terraform apply"'
+check ask  fix/x "bash -lc 'terraform apply'"
+check ask  fix/x 'eval "terraform destroy"'
+check ask  fix/x 'echo "$(terraform apply)"'
+check ask  fix/x 'echo "`terraform apply`"'
+check ask  fix/x 'echo "terraform apply" | sh'
+check ask  fix/x 'bash <<< "terraform apply"'
+check ask  fix/x "bash -c \$'terraform apply'"
+check ask  fix/x 'ssh argo "sudo reboot"'
+check ask  fix/x "ssh argo 'terraform apply'"
+check ask  fix/x 'tmux send-keys -t 1 "terraform apply" Enter'
+check ask  fix/x "bash -c -- 'terraform apply'"
+check ask  fix/x "env -S 'terraform apply'"
+check ask  fix/x "x='terraform apply'; eval \"\$x\""
+check ask  fix/x "printf '%s' 'terraform apply' | sudo sh"
+check ask  fix/x "node -e \"require('child_process').execSync('terraform apply')\""
+check ask  fix/x "git submodule foreach 'terraform apply'"
+check ask  fix/x "git grep --open-files-in-pager='terraform apply; :' foo"
+check ask  fix/x "bash <(git log -1 --format='terraform apply')"
+check ask  fix/x "git log -1 --format='terraform apply' > >(bash)"
+check ask  fix/x "eval \$(git log -1 --format='terraform apply')"
+check ask  fix/x "rg 'x y' notes && watch 'terraform apply'"
+check deny fix/x 'echo "$(date)"; bash -c '"'gh auth token'"
+check deny fix/x "echo \$'ok'; bash -c 'gh auth token'"
+check deny fix/x "bash -c -- 'gh auth token'"
+check deny fix/x "bash -c                                                  'gh auth token'"
+check deny fix/x "cat <<EOF
+hello
+EOF
+bash -c 'gh auth token'"
+check none fix/x 'devcenter task add "Stop prompting on git reset --hard in prose"'
+check none fix/x 'gh pr create --title "docs: when to run terraform apply" --body "x y"'
+check deny fix/x 'echo "$(ssh-add -L)"'
+check deny fix/x "bash -lc 'ssh-add -L'"
+check none fix/x 'rg "terraform apply" README.md'
+check none fix/x "rg 'terraform apply|git reset --hard' docs"
+check none fix/x 'git commit -m "docs: say when to run terraform apply"'
+check none fix/x "git commit -m \"fix: don't run git reset --hard\""
+check none fix/x 'git commit -m "fix: ask before ssh argo sudo reboot"'
+# a stray quote must not swallow the real command after it
+check ask  fix/x "echo \"it's\"; terraform apply; echo 'x y'"
+check ask  fix/x "# don't stop
+terraform apply
+echo 'x y'"
+check ask  fix/x "cat > n <<EOF
+don't
+EOF
+terraform apply
+echo 'x y'"
+check ask  fix/x 'echo "a\" b"; terraform apply; echo "c d"'
+check ask  fix/x 'echo a\" ; terraform apply ; echo b\"'
+
+# a long command must finish well inside the 5 second hook timeout
+long=$(awk 'BEGIN { for (i = 0; i < 500; i++) print "echo \047a b\047 \"c d\" some/path and words" }')
+check_long() { # check_long <expect> <label> <command>; runs inside $HOME, where path checks cost most
+  SECONDS=0
+  got=$(verdict "$(jq -cn --arg c "$3" --arg d "$repo" '{tool_input:{command:$c},cwd:$d}')" env HOME="$tmp" /bin/bash "$hook")
+  if [ "$got" = "$1" ] && [ "$SECONDS" -le 2 ]; then echo "ok    $1  [${#3} characters, ${SECONDS}s] $2"
+  else echo "FAIL  want $1 within 2s, got $got in ${SECONDS}s  [${#3} characters] $2"; fail=1; fi
+}
+check_long none "harmless" "$long"
+check_long ask  "terraform apply on the last line" "$long
+terraform apply"
+check_long ask  "many git -C calls" "$(awk 'BEGIN { for (i = 0; i < 1000; i++) print "git -C . status" }')
+terraform apply"
+check_long ask  "450 different folders" "$(awk 'BEGIN { for (i = 0; i < 450; i++) print "git -C dir" i " status --short --branch" }')"
+check_long none "60 different folders" "$(awk 'BEGIN { for (i = 0; i < 60; i++) print "git -C dir" i " status --short --branch" }')"
+
+# the Codex adapter denies when it can't get a verdict
+adapter="$(cd "$(dirname "$0")/.." && pwd)/home/.codex/hooks/guard-bash.sh"
+guard="$tmp/home/.claude/hooks/guard-bash.sh"
+mkdir -p "${guard%/*}"
+codex_says() { # codex_says <expect> <label> <command>
+  got=$(verdict "$(jq -cn --arg c "$3" --arg d "$repo" '{tool_input:{command:$c},cwd:$d}')" env HOME="$tmp/home" /bin/bash "$adapter")
+  if [ "$got" = "$1" ]; then echo "ok    $1  [codex] $2"; else echo "FAIL  want $1 got $got  [codex] $2"; fail=1; fi
+}
+codex_says deny "guard missing" ls
+cp "$hook" "$guard"
+codex_says none "harmless command" ls
+codex_says deny "guard denies" 'ssh-add -L'
+codex_says deny "guard asks and no Codex rule prompts" "git push origin main"
+printf '#!/bin/sh\nexit 2\n' > "$guard"
+codex_says deny "guard exits 2" ls
+printf '#!/bin/sh\necho not json\n' > "$guard"
+codex_says deny "guard prints garbage" ls
+printf '#!/bin/sh\nexit 0\n' > "$guard"
+codex_says deny "guard exits 0 without a verdict" ls
+printf '#!/bin/sh\necho "{}"\n' > "$guard"
+codex_says deny "guard prints empty JSON" ls
+printf '#!/bin/sh\nwhile :; do :; done\n' > "$guard"
+codex_says deny "guard hangs" ls
+printf '#!/bin/sh\nsleep 6\necho checked\n' > "$guard"
+SECONDS=0
+codex_says deny "guard waits on a child" ls
+if [ "$SECONDS" -lt 5 ]; then echo "ok    denied in ${SECONDS}s, before the hook timeout"; else echo "FAIL  denial took ${SECONDS}s"; fail=1; fi
+cat > "$guard" <<'EOF'
+#!/bin/sh
+echo '{"hookSpecificOutput":{"permissionDecision":"deny"}} garbage'
+EOF
+codex_says deny "guard prints a verdict and garbage" ls
+# checks the raw output: the adapter must print one object, not pass both through
+cat > "$guard" <<'EOF'
+#!/bin/sh
+echo '{"hookSpecificOutput":{"permissionDecision":"deny"}} {}'
+EOF
+got=$(printf '{"tool_input":{"command":"ls"}}' | HOME="$tmp/home" /bin/bash "$adapter" | jq -rs 'if length == 1 then .[0].hookSpecificOutput.permissionDecision else "\(length) objects" end')
+if [ "$got" = deny ]; then echo "ok    deny  [codex] guard prints two objects"; else echo "FAIL  want deny got $got  [codex] guard prints two objects"; fail=1; fi
+printf '#!/bin/sh\nsleep 6 &\necho checked\n' > "$guard"
+SECONDS=0
+codex_says none "guard leaves a child running" ls
+if [ "$SECONDS" -lt 4 ]; then echo "ok    answered in ${SECONDS}s without waiting for the child"; else echo "FAIL  took ${SECONDS}s"; fail=1; fi
+sed '/^export PATH=/d' "$adapter" > "$tmp/nojq/adapter"
+got=$(printf '{"tool_input":{"command":"ls"}}' | HOME="$tmp/home" PATH="$tmp/nojq" /bin/bash "$tmp/nojq/adapter" | jq -r '.hookSpecificOutput.permissionDecision')
+if [ "$got" = deny ]; then echo "ok    deny  [codex] no jq on PATH"; else echo "FAIL  want deny got ${got:-none}  [codex] no jq on PATH"; fail=1; fi
 
 exit $fail

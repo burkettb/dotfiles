@@ -33,7 +33,7 @@ cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // ""' 2>/dev/null) ||
   ask_raw "guard-bash.sh couldn't parse the hook input, so none of its rules ran. Check this command by hand."
 off=$(printf '%s' "$input" | jq -r '.tool_input.dangerouslyDisableSandbox // false' 2>/dev/null) || off=false
 cwd=$(printf '%s' "$input" | jq -r '.cwd // ""' 2>/dev/null) || cwd=""
-[ -n "$cmd" ] || exit 0
+[ -n "$cmd" ] || { [ -z "${GUARD_ACK:-}" ] || echo checked; exit 0; }
 
 decide() { # if jq can't encode the verdict, exit 2 blocks the call instead of allowing it
   jq -cn --arg d "$1" --arg r "$2" \
@@ -46,22 +46,85 @@ decide() { # if jq can't encode the verdict, exit 2 blocks the call instead of a
 # command. flat drops quotes, backslashes and braces, so "$HOME"/.aws, ${HOME}/.aws
 # and ~/".aws" all read as $HOME/.aws. cmdpos also unwraps sh -c / eval bodies and
 # blanks quoted strings that contain spaces or separators (commit messages, search
-# patterns like 'a|b'), so a tool named in prose doesn't count as running it.
+# patterns like 'a|b'), so a tool named in prose doesn't count as running it. acts is
+# the same, but blanks strings only in the arguments of tools that search or record
+# text, because any other program might run the string. Where quoting gets hard to
+# follow ($( ) or backticks inside double quotes, a heredoc, $'..', an unclosed
+# quote), the rest of the command stays visible in both.
+# awk does the work because ${cmd//x/y} takes about 10 seconds on a 17 KB command in
+# Bash 3.2, past the hook's timeout.
 nl=$'\n'
-one=${cmd//$nl/ ; }
+one=$(printf '%s' "$cmd" | awk 'NR > 1 { printf " ; " } { printf "%s", $0 }')
 flat=$(printf '%s' "$one" | tr -d "\"'\\\\{}")
-cmdpos=$(printf '%s' "$one" | sed -E \
-  -e "s/(^|[^[:alnum:]_-])(-c|eval)[[:space:]]+\"([^\"]*)\"/\1\2 ; \3 ;/g" \
-  -e "s/(^|[^[:alnum:]_-])(-c|eval)[[:space:]]+'([^']*)'/\1\2 ; \3 ;/g" \
-  -e "s/\"[^\"]*[[:space:];&|()<>][^\"]*\"/_/g" \
-  -e "s/'[^']*[[:space:];&|()<>][^']*'/_/g" | tr -d "\"'\\\\{}")
+unquote() { # unquote <1 to blank strings only for text tools, else 0>
+  printf '%s' "$cmd" | LC_ALL=C awk -v picky="$1" '
+  BEGIN {
+    RS = "\001"
+    text = "^[[:space:]]*(rg|grep|egrep|fgrep|git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+(commit|log)|devcenter[[:space:]]+(task|log)|(gh|glab)[[:space:]]+(pr|mr|issue|search))[[:space:]]"
+  }
+  function emit(t) { # tail: what precedes the next quote. here: the current simple command
+    gsub(/\n/, " ; ", t); printf "%s", t
+    tail = tail t; gsub(/[[:space:]]+/, " ", tail)
+    if (length(tail) > 40) tail = substr(tail, length(tail) - 39)
+    here = here t
+    if (here ~ /[$<>]\(|`/) picky = 2 # the output of $( ) or <( ) can be run, so hide nothing more
+    if (match(here, /.*[;&|]/)) here = substr(here, RLENGTH + 1)
+    if (length(here) > 400) here = substr(here, 1, 400)
+  }
+  { s = s $0 }
+  END {
+    while (match(s, /["\047\\#<]/)) {
+      p = RSTART; q = substr(s, p, 1); rest = substr(s, p + 1) # emit() resets RSTART
+      emit(substr(s, 1, p - 1))
+      if (q == "\\") { # an escaped character is never a quote
+        if (substr(rest, 1, 1) != "\n") emit(substr(rest, 1, 1))
+        s = substr(rest, 2); continue
+      }
+      if (q == "#") { # a comment stays visible, but an apostrophe in it is not a quote
+        n = 0
+        if (tail == "" || tail ~ /[[:space:];&|()]$/) { n = index(rest, "\n"); n = n ? n - 1 : length(rest) }
+        emit(q substr(rest, 1, n)); s = substr(rest, n + 1); continue
+      }
+      if (q == "<") {
+        if (substr(rest, 1, 1) == "<") { s = q rest; break }
+        emit(q); s = rest; continue
+      }
+      closed = 0
+      if (q == "\047") {
+        n = index(rest, q)
+        if (n && tail !~ /\$$/) { body = substr(rest, 1, n - 1); after = substr(rest, n + 1); closed = 1 }
+      } else {
+        body = ""; t = rest
+        while (match(t, /["\\]/)) {
+          if (substr(t, RSTART, 1) == q) {
+            body = body substr(t, 1, RSTART - 1); after = substr(t, RSTART + 1); closed = 1; break
+          }
+          body = body substr(t, 1, RSTART + 1); t = substr(t, RSTART + 2)
+        }
+        if (body ~ /\$\(|`/) closed = 0
+      }
+      if (!closed) { s = q rest; break }
+      s = after
+      if (tail ~ /(^|[^[:alnum:]_-])(-[A-Za-z]*c|eval)[[:space:]]+(--[[:space:]]+)?$/) emit(" ; " body " ;")
+      else if (body ~ /[[:space:];&|()<>]/ && (!picky || (picky == 1 && here ~ text))) emit("_")
+      else emit(body)
+    }
+    emit(s)
+  }' | sed -E "s/(^|[^[:alnum:]_-])(-[A-Za-z]*c|eval)[[:space:]]+(--[[:space:]]+)?[\"']/\1\2 ; /g" | tr -d "\"'\\\\{}"
+}
+cmdpos=$(unquote 0)
+acts=$(unquote 1)
 
 # 1. credential stores and key operations.
 #    Paths: every spelling of a home directory ($HOME, ~, ~user, /Users/x) becomes
 #    ~, then each word is checked as a home path, or, when the call runs in or cds
 #    into a home directory, as a path relative to it. ~/.ssh/config, known_hosts and
 #    ~/.aws/config stay readable on purpose. A glob is denied when it could expand
-#    to a protected path.
+#    to a protected path. Public keys (~/.ssh/*.pub) are readable only when the whole
+#    command has no $, (, { or backtick besides $HOME: the shell could use those to
+#    turn a .pub name into the private key.
+plain=1
+printf '%s' "$one" | sed -E 's/\$(HOME|\{HOME\})([^A-Za-z0-9_]|$)/\2/g' | grep -q '[$({`]' && plain=""
 protected=".aws/credentials .aws/sso .aws/cli .ssh/id_ .gnupg .docker/config.json .netrc .git-credentials .npmrc .pypirc Library/Keychains .codex/auth.json .config/gh/hosts.yml .t3/userdata/secrets .local/share/atuin .kube .config/gcloud"
 canon() { # canon <home-relative path>: sets c to the path with . and .. resolved
   local IFS=/ seg
@@ -78,6 +141,10 @@ is_secret() { # is_secret <canonical home-relative path>
   local p=$1 pre q IFS=' '
   case $p in
     .aws/config | .ssh/config | .ssh/known_hosts | .ssh/known_hosts.old) return 1 ;;
+    .ssh/*[!A-Za-z0-9._*@+-]*.pub) ;; # id_x$IFS.pub could expand to the private key
+    .ssh/*.pub) [ -n "$plain" ] && return 1 ;;
+  esac
+  case $p in
     .aws | .aws/* | .ssh | .ssh/* | .gnupg | .gnupg/* | .kube | .kube/* | .config/gcloud | .config/gcloud/* | \
       Library/Keychains | Library/Keychains/* | .t3/userdata/secrets | .t3/userdata/secrets/* | \
       .local/share/atuin | .local/share/atuin/* | .docker/config.json | .netrc | .git-credentials | \
@@ -94,6 +161,7 @@ home_rel() { # home_rel <absolute path>: prints the path relative to $HOME, or f
 }
 cred_path() { # prints the first word that names a protected path
   local h toks t prev="" b bases="" r IFS
+  add() { case "$nl$bases$nl" in *"$nl$1$nl"*) ;; *) bases="$bases$nl$1" ;; esac; } # once each: every word is checked against every base
   h=$(printf '%s' "$flat" | sed -E \
     -e 's#\$HOME([^A-Za-z0-9_]|$)#~\1#g' \
     -e 's#(^|[[:space:]=:(<>|;&`])(~[A-Za-z0-9._-]*|/Users/[^/[:space:]:]+|/var/root)(/|[[:space:]:;&|)]|$)#\1~\3#g')
@@ -101,17 +169,20 @@ cred_path() { # prints the first word that names a protected path
   r=$(home_rel "$cwd") && bases=$r
   printf '%s' "$h" | grep -Eq '(^|[;&|(])[[:space:]]*cd[[:space:]]*($|[;&|)])' && bases="$bases$nl/"
   IFS=$nl
+  set -- $toks
   for t in $toks; do
     case $prev in cd | pushd | -C | --directory)
       case $t in
-        "~") bases="$bases$nl/" ;;
-        "~/"*) bases="$bases$nl${t#\~}" ;;
-        /* | -* | \$*) ;;
-        *) [ -n "$r" ] && bases="$bases$nl$r/$t" ;;
+        "~") add / ;;
+        "~/"*) add "${t#\~}" ;;
+        /* | -* | \$* | .) ;;
+        *) [ -n "$r" ] && add "$r/$t" ;;
       esac ;;
     esac
     prev=$t
   done
+  set -- $# $bases # every word is checked against every folder, which has to fit in the hook timeout
+  [ $(($1 * $#)) -gt 50000 ] && { printf 'too many'; return; }
   for t in $toks; do
     case $t in
       "~" | "~/"*) canon "${t#\~}"; is_secret "$c" && { printf '%s' "$t"; return; } ;;
@@ -121,6 +192,10 @@ cred_path() { # prints the first word that names a protected path
   done
 }
 hit=$(cred_path)
+[ "$hit" = "too many" ] && decide ask "This command names too many folders to check for credential paths in time. Split it up."
+case $hit in
+  *.pub) [ -z "$plain" ] && decide deny "Public key path ($hit) in a command that uses \$, (, { or a backtick, which could turn it into the private key. Re-issue it as a plain command that only reads the public key." ;;
+esac
 [ -n "$hit" ] && decide deny "Credential store path ($hit). These are denied on purpose; ask Brandon for the non-secret part (profile name, host alias) or ask him to run the command himself."
 
 #    Key and token dumps count only in command position, so a commit message or a
@@ -147,7 +222,9 @@ outward='\bssh\b.*\b(sudo|rsync|rm |mv |cp |chown|chmod|systemctl|nohup|tee )'
 outward="$outward"'|\baws +(ec2 +(start|stop|reboot|terminate|modify|create|delete)|ecs +(update|run-task|stop-task|create|delete|register|deregister)|rds +(modify|delete|reboot|restore|create|start|stop)|iam +(create|put|attach|detach|delete|update|add|remove)|s3 +(rm|sync|cp|mv|rb)|s3api +(put|delete|create)|secretsmanager +(put|update|create|delete|rotate)|ssm +(put|delete|send-command|start-automation)|lambda +(invoke|update|create|delete)|wafv2 +(update|associate|disassociate|create|delete|put)|elbv2 +(create|modify|delete|register|deregister|set)|scheduler +(create|update|delete)|cloudformation +(create|update|delete|deploy)|eks +(update|create|delete)|route53 +change)'
 outward="$outward"'|\b(terraform|tofu)( +-chdir=[^ ]+)? +(apply|destroy|import)|\bgh +pr +(close|reopen|merge)|\bglab +mr +(close|merge|reopen)|\bglab +api +.*(--method|-X) +(PUT|DELETE)'
 outward="$outward"'|\bgit +(branch +-D|stash +drop|reset +--hard|rebase +--root|filter-repo|filter-branch)'
-if printf '%s' "$flat" | grep -Eq "$outward"; then
+# a pipe or >( ) into a shell can run text that a search tool printed
+printf '%s' "$cmdpos" | grep -Eq '(\||>\()[^;&|]*\b(ba|z|da|k)?sh\b' && acts=$flat
+if printf '%s' "$acts" | grep -Eq "$outward"; then
   decide ask "Outward or destructive action. Name the approved plan step it belongs to before Brandon confirms."
 fi
 
@@ -248,4 +325,6 @@ if printf '%s' "$flat" | grep -Eq '\bgit( +(-[Cc] +[^ ]+|--[a-z-]+(=[^ ]+)?))* +
     is_main "$dst" && risky "push to $dst"
   done
 fi
+# the Codex adapter asks for this, so silence from a broken guard can't pass for approval
+[ -z "${GUARD_ACK:-}" ] || echo checked
 exit 0
