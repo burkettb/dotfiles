@@ -46,8 +46,10 @@ if [[ -n $changed ]]; then
 fi
 
 # The checked-out branch is the live config, so say when it isn't main
-branch=$(git -C "$repo" branch --show-current 2>/dev/null)
-if [[ -n $branch && $branch != main ]]; then
+if branch=$(git -C "$repo" branch --show-current 2>/dev/null) && [[ -z $branch ]]; then
+    notes+=("~/.dotfiles has a detached HEAD. dotsync can only apply updates on main")
+    marks+=("detached")
+elif [[ -n $branch && $branch != main ]]; then
     notes+=("on branch $branch, and that is your live config")
     marks+=("$branch")
 fi
@@ -60,7 +62,9 @@ if counts=$(git -C "$repo" rev-list --left-right --count 'HEAD...origin/main' 2>
     if (( behind > 0 )); then
         (( behind == 1 )) && n="1 commit" || n="$behind commits"
         tip=$(git -C "$repo" rev-parse --short origin/main)
-        notes+=("~/.dotfiles is $n behind main: review with git -C ~/.dotfiles log -p HEAD..$tip, then dotsync --apply $tip")
+        review="~/.dotfiles is $n behind main: review with git -C ~/.dotfiles log -p HEAD..$tip"
+        [[ $branch == main ]] && review+=", then dotsync --apply $tip"
+        notes+=("$review")
         marks+=("↓$behind")
     fi
     if (( ahead > 0 )); then
