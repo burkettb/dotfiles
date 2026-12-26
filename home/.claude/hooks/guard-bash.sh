@@ -46,15 +46,60 @@ decide() { # if jq can't encode the verdict, exit 2 blocks the call instead of a
 # command. flat drops quotes, backslashes and braces, so "$HOME"/.aws, ${HOME}/.aws
 # and ~/".aws" all read as $HOME/.aws. cmdpos also unwraps sh -c / eval bodies and
 # blanks quoted strings that contain spaces or separators (commit messages, search
-# patterns like 'a|b'), so a tool named in prose doesn't count as running it.
+# patterns like 'a|b'), so a tool named in prose doesn't count as running it. Where
+# quoting gets hard to follow ($( ) or backticks inside double quotes, a heredoc,
+# $'..', an unclosed quote), the rest of the command stays visible.
+# awk does the work because ${cmd//x/y} takes about 10 seconds on a 17 KB command in
+# Bash 3.2, past the hook's timeout.
 nl=$'\n'
-one=${cmd//$nl/ ; }
+one=$(printf '%s' "$cmd" | awk 'NR > 1 { printf " ; " } { printf "%s", $0 }')
 flat=$(printf '%s' "$one" | tr -d "\"'\\\\{}")
-cmdpos=$(printf '%s' "$one" | sed -E \
-  -e "s/(^|[^[:alnum:]_-])(-c|eval)[[:space:]]+\"([^\"]*)\"/\1\2 ; \3 ;/g" \
-  -e "s/(^|[^[:alnum:]_-])(-c|eval)[[:space:]]+'([^']*)'/\1\2 ; \3 ;/g" \
-  -e "s/\"[^\"]*[[:space:];&|()<>][^\"]*\"/_/g" \
-  -e "s/'[^']*[[:space:];&|()<>][^']*'/_/g" | tr -d "\"'\\\\{}")
+cmdpos=$(printf '%s' "$cmd" | LC_ALL=C awk '
+  BEGIN { RS = "\001" }
+  function emit(t) {
+    gsub(/\n/, " ; ", t); printf "%s", t
+    tail = tail t; if (length(tail) > 40) tail = substr(tail, length(tail) - 39)
+  }
+  { s = s $0 }
+  END {
+    while (match(s, /["\047\\#<]/)) {
+      emit(substr(s, 1, RSTART - 1))
+      q = substr(s, RSTART, 1); rest = substr(s, RSTART + 1)
+      if (q == "\\") { # an escaped character is never a quote
+        if (substr(rest, 1, 1) != "\n") emit(substr(rest, 1, 1))
+        s = substr(rest, 2); continue
+      }
+      if (q == "#") { # a comment stays visible, but an apostrophe in it is not a quote
+        n = 0
+        if (tail == "" || tail ~ /[[:space:];&|()]$/) { n = index(rest, "\n"); n = n ? n - 1 : length(rest) }
+        emit(q substr(rest, 1, n)); s = substr(rest, n + 1); continue
+      }
+      if (q == "<") {
+        if (substr(rest, 1, 1) == "<") { s = q rest; break }
+        emit(q); s = rest; continue
+      }
+      closed = 0
+      if (q == "\047") {
+        n = index(rest, q)
+        if (n && tail !~ /\$$/) { body = substr(rest, 1, n - 1); after = substr(rest, n + 1); closed = 1 }
+      } else {
+        body = ""; t = rest
+        while (match(t, /["\\]/)) {
+          if (substr(t, RSTART, 1) == q) {
+            body = body substr(t, 1, RSTART - 1); after = substr(t, RSTART + 1); closed = 1; break
+          }
+          body = body substr(t, 1, RSTART + 1); t = substr(t, RSTART + 2)
+        }
+        if (body ~ /\$\(|`/) closed = 0
+      }
+      if (!closed) { s = q rest; break }
+      s = after
+      if (tail ~ /(^|[^[:alnum:]_-])(-[A-Za-z]*c|eval)[[:space:]]+$/) emit(" ; " body " ;")
+      else if (body ~ /[[:space:];&|()<>]/) emit("_")
+      else emit(body)
+    }
+    emit(s)
+  }' | tr -d "\"'\\\\{}")
 
 # 1. credential stores and key operations.
 #    Paths: every spelling of a home directory ($HOME, ~, ~user, /Users/x) becomes
@@ -147,7 +192,11 @@ outward='\bssh\b.*\b(sudo|rsync|rm |mv |cp |chown|chmod|systemctl|nohup|tee )'
 outward="$outward"'|\baws +(ec2 +(start|stop|reboot|terminate|modify|create|delete)|ecs +(update|run-task|stop-task|create|delete|register|deregister)|rds +(modify|delete|reboot|restore|create|start|stop)|iam +(create|put|attach|detach|delete|update|add|remove)|s3 +(rm|sync|cp|mv|rb)|s3api +(put|delete|create)|secretsmanager +(put|update|create|delete|rotate)|ssm +(put|delete|send-command|start-automation)|lambda +(invoke|update|create|delete)|wafv2 +(update|associate|disassociate|create|delete|put)|elbv2 +(create|modify|delete|register|deregister|set)|scheduler +(create|update|delete)|cloudformation +(create|update|delete|deploy)|eks +(update|create|delete)|route53 +change)'
 outward="$outward"'|\b(terraform|tofu)( +-chdir=[^ ]+)? +(apply|destroy|import)|\bgh +pr +(close|reopen|merge)|\bglab +mr +(close|merge|reopen)|\bglab +api +.*(--method|-X) +(PUT|DELETE)'
 outward="$outward"'|\bgit +(branch +-D|stash +drop|reset +--hard|rebase +--root|filter-repo|filter-branch)'
-if printf '%s' "$flat" | grep -Eq "$outward"; then
+# Quoted text counts only when something here could run it: a remote shell, a tool
+# that takes a command string, or a pipe into a shell.
+acts=$cmdpos
+printf '%s' "$cmdpos" | grep -Eq '\b(ssh|tmux|watch|parallel|osascript)\b|\| *([^ ;&|]*/)?(env +)?(ba|z|da|k)?sh\b' && acts=$flat
+if printf '%s' "$acts" | grep -Eq "$outward"; then
   decide ask "Outward or destructive action. Name the approved plan step it belongs to before Brandon confirms."
 fi
 

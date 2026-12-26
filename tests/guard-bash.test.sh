@@ -180,4 +180,77 @@ jq -cn '{tool_input:{command:"git push origin main"},cwd:"/"}' | /bin/bash "$tmp
 rc=$?
 if [ "$rc" = 2 ]; then echo "ok    exit 2  verdict encoding fails"; else echo "FAIL  want exit 2 got $rc  verdict encoding fails"; fail=1; fi
 
+# outward actions: running one asks, naming one in quoted text does not
+check ask  fix/x 'terraform apply'
+check ask  fix/x '"terraform" apply'
+check ask  fix/x 'cd infra && tofu -chdir=prod apply'
+check ask  fix/x 'git reset --hard HEAD~1'
+check ask  fix/x 'bash -c "terraform apply"'
+check ask  fix/x "bash -lc 'terraform apply'"
+check ask  fix/x 'eval "terraform destroy"'
+check ask  fix/x 'echo "$(terraform apply)"'
+check ask  fix/x 'echo "`terraform apply`"'
+check ask  fix/x 'echo "terraform apply" | sh'
+check ask  fix/x 'bash <<< "terraform apply"'
+check ask  fix/x "bash -c \$'terraform apply'"
+check ask  fix/x 'ssh argo "sudo reboot"'
+check ask  fix/x "ssh argo 'terraform apply'"
+check ask  fix/x 'tmux send-keys -t 1 "terraform apply" Enter'
+check deny fix/x 'echo "$(ssh-add -L)"'
+check deny fix/x "bash -lc 'ssh-add -L'"
+check none fix/x 'rg "terraform apply" README.md'
+check none fix/x "rg 'terraform apply|git reset --hard' docs"
+check none fix/x 'git commit -m "docs: say when to run terraform apply"'
+check none fix/x "git commit -m \"fix: don't run git reset --hard\""
+check none fix/x 'git commit -m "fix: ask before ssh argo sudo reboot"'
+# a stray quote must not swallow the real command after it
+check ask  fix/x "echo \"it's\"; terraform apply; echo 'x y'"
+check ask  fix/x "# don't stop
+terraform apply
+echo 'x y'"
+check ask  fix/x "cat > n <<EOF
+don't
+EOF
+terraform apply
+echo 'x y'"
+check ask  fix/x 'echo "a\" b"; terraform apply; echo "c d"'
+check ask  fix/x 'echo a\" ; terraform apply ; echo b\"'
+
+# a long command must finish well inside the 5 second hook timeout
+long=$(awk 'BEGIN { for (i = 0; i < 500; i++) print "echo \047a b\047 \"c d\" some/path and words" }')
+check_long() { # check_long <expect> <label> <command>
+  SECONDS=0
+  got=$(jq -cn --arg c "$3" --arg d "$repo" '{tool_input:{command:$c},cwd:$d}' | /bin/bash "$hook" |
+    jq -r '.hookSpecificOutput.permissionDecision // empty' 2>/dev/null)
+  got=${got:-none}
+  if [ "$got" = "$1" ] && [ "$SECONDS" -le 2 ]; then echo "ok    $1  [${#3} characters, ${SECONDS}s] $2"
+  else echo "FAIL  want $1 within 2s, got $got in ${SECONDS}s  [${#3} characters] $2"; fail=1; fi
+}
+check_long none "harmless" "$long"
+check_long ask  "terraform apply on the last line" "$long
+terraform apply"
+
+# the Codex adapter denies when it can't get a verdict
+adapter="$(cd "$(dirname "$0")/.." && pwd)/home/.codex/hooks/guard-bash.sh"
+guard="$tmp/home/.claude/hooks/guard-bash.sh"
+mkdir -p "${guard%/*}"
+codex_says() { # codex_says <expect> <label> <command>
+  got=$(jq -cn --arg c "$3" --arg d "$repo" '{tool_input:{command:$c},cwd:$d}' | HOME="$tmp/home" /bin/bash "$adapter" |
+    jq -r '.hookSpecificOutput.permissionDecision // empty' 2>/dev/null)
+  got=${got:-none}
+  if [ "$got" = "$1" ]; then echo "ok    $1  [codex] $2"; else echo "FAIL  want $1 got $got  [codex] $2"; fail=1; fi
+}
+codex_says deny "guard missing" ls
+cp "$hook" "$guard"
+codex_says none "harmless command" ls
+codex_says deny "guard denies" 'ssh-add -L'
+codex_says deny "guard asks and no Codex rule prompts" "git push origin main"
+printf '#!/bin/sh\nexit 2\n' > "$guard"
+codex_says deny "guard exits 2" ls
+printf '#!/bin/sh\necho not json\n' > "$guard"
+codex_says deny "guard prints garbage" ls
+sed '/^export PATH=/d' "$adapter" > "$tmp/nojq/adapter"
+got=$(printf '{"tool_input":{"command":"ls"}}' | HOME="$tmp/home" PATH="$tmp/nojq" /bin/bash "$tmp/nojq/adapter" | jq -r '.hookSpecificOutput.permissionDecision')
+if [ "$got" = deny ]; then echo "ok    deny  [codex] no jq on PATH"; else echo "FAIL  want deny got ${got:-none}  [codex] no jq on PATH"; fail=1; fi
+
 exit $fail

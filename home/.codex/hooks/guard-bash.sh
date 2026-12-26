@@ -7,20 +7,27 @@
 #     let Codex prompt, passing the guard's reason along as context
 #   - otherwise deny, so Codex reissues it in a form the rules catch or hands
 #     Brandon the command
-# Fails open like the guard itself.
+# Fails closed: if jq or the guard is missing, breaks or prints something unreadable,
+# the command is denied.
 # Dry run:
 #   echo '{"tool_input":{"command":"git push origin main"},"cwd":"'"$PWD"'"}' | ~/.codex/hooks/guard-bash.sh
 set -u
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-command -v jq >/dev/null 2>&1 || exit 0
+blocked() { # no jq here, it may be what is missing
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"The Bash guard could not check this command: %s. Tell Brandon."}}\n' "$1"
+  exit 0
+}
+command -v jq >/dev/null 2>&1 || blocked "jq is not installed (brew install jq)"
 guard="$HOME/.claude/hooks/guard-bash.sh"
-[ -x "$guard" ] || exit 0
+[ -x "$guard" ] || blocked "the guard script is missing (run ~/.dotfiles/install.sh)"
 
 # tool_input.command is a string today; join an argv array just in case
-input=$(jq -c '.tool_input.command |= (if type == "array" then join(" ") else . end)' 2>/dev/null) || exit 0
-cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // ""') || exit 0
-out=$(printf '%s' "$input" | "$guard") || exit 0
-decision=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // empty' 2>/dev/null)
+input=$(jq -c '.tool_input.command |= (if type == "array" then join(" ") else . end)' 2>/dev/null) && [ -n "$input" ] ||
+  blocked "the hook input was empty or unreadable"
+cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // ""') || blocked "the hook input was unreadable"
+out=$(printf '%s' "$input" | "$guard" 2>/dev/null) || blocked "the guard script failed"
+decision=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // empty' 2>/dev/null) ||
+  blocked "the guard printed something unreadable"
 reason=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecisionReason // empty' 2>/dev/null)
 
 if [ -z "$decision" ] && printf '%s' "$cmd" | grep -Eq '\bgh +api\b.*(-X|--method)[ =]*(POST|PUT|PATCH|DELETE)\b'; then
