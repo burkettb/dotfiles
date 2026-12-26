@@ -1,34 +1,40 @@
 #!/usr/bin/env bash
 
-# Parse SSH config to find hosts
+# Keep literal aliases in config order, even on lines that also have patterns.
 parse_ssh_hosts() {
-    # Get hosts from SSH config files
-    ssh_config_files=(
-        "$HOME/.ssh/config"
-        "/etc/ssh/ssh_config"
-    )
-    
-    local hosts=()
-    
-    for config_file in "${ssh_config_files[@]}"; do
-        if [[ -f "$config_file" ]]; then
-            # Extract Host entries, excluding wildcards and comments
-            while IFS= read -r line; do
-                if [[ $line =~ ^[[:space:]]*Host[[:space:]]+([^*#]+) ]]; then
-                    host="${BASH_REMATCH[1]}"
-                    # Clean up whitespace and split multiple hosts
-                    for h in $host; do
-                        if [[ ! "$h" =~ [\*\?] ]]; then  # Exclude wildcards
-                            hosts+=("$h")
-                        fi
-                    done
-                fi
-            done < "$config_file"
-        fi
+    local file files=()
+    for file in "$HOME/.ssh/config" "/etc/ssh/ssh_config"; do
+        [[ -f $file ]] && files+=("$file")
     done
-    
-    # Remove duplicates and sort
-    printf '%s\n' "${hosts[@]}" | sort -u
+    (( ${#files[@]} )) || return 0
+
+    awk '
+        function emit(host) {
+            if (host == "" || host ~ /^!/ || host ~ /[*?[:space:]]/ || seen[host]++) return
+            print host
+        }
+        sub(/^[[:space:]]*[Hh][Oo][Ss][Tt]([[:space:]]*=|[[:space:]]+)/, "") {
+            # Only unquoted whitespace or a comment ends an alias.
+            host = quote = ""
+            for (i = 1; i <= length($0); i++) {
+                c = substr($0, i, 1)
+                if (quote != "") {
+                    if (c == quote) quote = ""
+                    else host = host c
+                } else if (c == "\"" || c == "\047") {
+                    quote = c
+                } else if (c == "#") {
+                    break
+                } else if (c ~ /[[:space:]]/) {
+                    emit(host)
+                    host = ""
+                } else {
+                    host = host c
+                }
+            }
+            if (quote == "") emit(host)
+        }
+    ' "${files[@]}"
 }
 
 # Function to setup SSH session with proper window behavior
@@ -61,7 +67,7 @@ else
         exit 1
     fi
     
-    selected=$(echo "$hosts" | fzf --prompt="SSH Host: " --height=40% --border)
+    selected=$(printf '%s\n' "$hosts" | fzf --prompt="SSH Host: " --height=40% --border)
 fi
 
 if [[ -z $selected ]]; then
