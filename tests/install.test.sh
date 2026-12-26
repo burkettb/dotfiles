@@ -80,6 +80,7 @@ run
 cfg="$HOME/.codex/config.toml"
 [[ $(stat -f '%Lp' "$cfg" 2>/dev/null || stat -c '%a' "$cfg") == 600 ]] && ok "Codex seed is mode 600" || no "Codex seed mode"
 grep -qF "\"$HOME/.aws\" = \"deny\"" "$cfg" && ok "Codex seed has the literal home path" || no "Codex seed home path: $(grep aws "$cfg")"
+grep -qF "\"$HOME/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh\" = \"allow\"" "$cfg" && ok "Codex seed allows this home's Secretive socket" || no "Codex seed socket path: $(grep socket.ssh "$cfg")"
 
 # --check
 run --check
