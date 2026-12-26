@@ -7,8 +7,8 @@
 #     let Codex prompt, passing the guard's reason along as context
 #   - otherwise deny, so Codex reissues it in a form the rules catch or hands
 #     Brandon the command
-# Fails closed: if jq or the guard is missing, breaks or prints something unreadable,
-# the command is denied.
+# Fails closed: if jq or the guard is missing, breaks, runs past 4 seconds (the hook
+# timeout is 5) or gives no clear verdict, the command is denied.
 # Dry run:
 #   echo '{"tool_input":{"command":"git push origin main"},"cwd":"'"$PWD"'"}' | ~/.codex/hooks/guard-bash.sh
 set -u
@@ -25,9 +25,14 @@ guard="$HOME/.claude/hooks/guard-bash.sh"
 input=$(jq -c '.tool_input.command |= (if type == "array" then join(" ") else . end)' 2>/dev/null) && [ -n "$input" ] ||
   blocked "the hook input was empty or unreadable"
 cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // ""') || blocked "the hook input was unreadable"
-out=$(printf '%s' "$input" | "$guard" 2>/dev/null) || blocked "the guard script failed"
-decision=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // empty' 2>/dev/null) ||
-  blocked "the guard printed something unreadable"
+out=$(printf '%s' "$input" | GUARD_ACK=1 perl -e 'alarm 4; exec @ARGV or exit 1' "$guard" 2>/dev/null) ||
+  blocked "the guard script failed or took too long"
+if [ "$out" = checked ]; then
+  decision="" out=""
+else
+  decision=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // empty' 2>/dev/null)
+  case $decision in ask | deny) ;; *) blocked "the guard gave no clear verdict" ;; esac
+fi
 reason=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecisionReason // empty' 2>/dev/null)
 
 if [ -z "$decision" ] && printf '%s' "$cmd" | grep -Eq '\bgh +api\b.*(-X|--method)[ =]*(POST|PUT|PATCH|DELETE)\b'; then

@@ -33,7 +33,7 @@ cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // ""' 2>/dev/null) ||
   ask_raw "guard-bash.sh couldn't parse the hook input, so none of its rules ran. Check this command by hand."
 off=$(printf '%s' "$input" | jq -r '.tool_input.dangerouslyDisableSandbox // false' 2>/dev/null) || off=false
 cwd=$(printf '%s' "$input" | jq -r '.cwd // ""' 2>/dev/null) || cwd=""
-[ -n "$cmd" ] || exit 0
+[ -n "$cmd" ] || { [ -z "${GUARD_ACK:-}" ] || echo checked; exit 0; }
 
 decide() { # if jq can't encode the verdict, exit 2 blocks the call instead of allowing it
   jq -cn --arg d "$1" --arg r "$2" \
@@ -46,25 +46,34 @@ decide() { # if jq can't encode the verdict, exit 2 blocks the call instead of a
 # command. flat drops quotes, backslashes and braces, so "$HOME"/.aws, ${HOME}/.aws
 # and ~/".aws" all read as $HOME/.aws. cmdpos also unwraps sh -c / eval bodies and
 # blanks quoted strings that contain spaces or separators (commit messages, search
-# patterns like 'a|b'), so a tool named in prose doesn't count as running it. Where
-# quoting gets hard to follow ($( ) or backticks inside double quotes, a heredoc,
-# $'..', an unclosed quote), the rest of the command stays visible.
+# patterns like 'a|b'), so a tool named in prose doesn't count as running it. acts is
+# the same, but blanks strings only in the arguments of tools that search or record
+# text, because any other program might run the string. Where quoting gets hard to
+# follow ($( ) or backticks inside double quotes, a heredoc, $'..', an unclosed
+# quote), the rest of the command stays visible in both.
 # awk does the work because ${cmd//x/y} takes about 10 seconds on a 17 KB command in
 # Bash 3.2, past the hook's timeout.
 nl=$'\n'
 one=$(printf '%s' "$cmd" | awk 'NR > 1 { printf " ; " } { printf "%s", $0 }')
 flat=$(printf '%s' "$one" | tr -d "\"'\\\\{}")
-cmdpos=$(printf '%s' "$cmd" | LC_ALL=C awk '
-  BEGIN { RS = "\001" }
-  function emit(t) {
+unquote() { # unquote <1 to blank strings only for text tools, else 0>
+  printf '%s' "$cmd" | LC_ALL=C awk -v picky="$1" '
+  BEGIN {
+    RS = "\001"
+    text = "^[[:space:]]*(rg|grep|egrep|fgrep|git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+(commit|log|grep|tag|notes)|devcenter[[:space:]]+(task|log)|(gh|glab)[[:space:]]+(pr|mr|issue|search))[[:space:]]"
+  }
+  function emit(t) { # tail: what precedes the next quote. here: the current simple command
     gsub(/\n/, " ; ", t); printf "%s", t
     tail = tail t; if (length(tail) > 40) tail = substr(tail, length(tail) - 39)
+    here = here t
+    if (match(here, /.*[;&|()`]/)) here = substr(here, RLENGTH + 1)
+    if (length(here) > 400) here = substr(here, 1, 400)
   }
   { s = s $0 }
   END {
     while (match(s, /["\047\\#<]/)) {
-      emit(substr(s, 1, RSTART - 1))
-      q = substr(s, RSTART, 1); rest = substr(s, RSTART + 1)
+      p = RSTART; q = substr(s, p, 1); rest = substr(s, p + 1) # emit() resets RSTART
+      emit(substr(s, 1, p - 1))
       if (q == "\\") { # an escaped character is never a quote
         if (substr(rest, 1, 1) != "\n") emit(substr(rest, 1, 1))
         s = substr(rest, 2); continue
@@ -94,12 +103,15 @@ cmdpos=$(printf '%s' "$cmd" | LC_ALL=C awk '
       }
       if (!closed) { s = q rest; break }
       s = after
-      if (tail ~ /(^|[^[:alnum:]_-])(-[A-Za-z]*c|eval)[[:space:]]+$/) emit(" ; " body " ;")
-      else if (body ~ /[[:space:];&|()<>]/) emit("_")
+      if (tail ~ /(^|[^[:alnum:]_-])(-[A-Za-z]*c|eval)[[:space:]]+(--[[:space:]]+)?$/) emit(" ; " body " ;")
+      else if (body ~ /[[:space:];&|()<>]/ && (!picky || here ~ text)) emit("_")
       else emit(body)
     }
     emit(s)
-  }' | tr -d "\"'\\\\{}")
+  }' | sed -E "s/(^|[^[:alnum:]_-])(-[A-Za-z]*c|eval)[[:space:]]+(--[[:space:]]+)?[\"']/\1\2 ; /g" | tr -d "\"'\\\\{}"
+}
+cmdpos=$(unquote 0)
+acts=$(unquote 1)
 
 # 1. credential stores and key operations.
 #    Paths: every spelling of a home directory ($HOME, ~, ~user, /Users/x) becomes
@@ -139,6 +151,7 @@ home_rel() { # home_rel <absolute path>: prints the path relative to $HOME, or f
 }
 cred_path() { # prints the first word that names a protected path
   local h toks t prev="" b bases="" r IFS
+  add() { case "$nl$bases$nl" in *"$nl$1$nl"*) ;; *) bases="$bases$nl$1" ;; esac; } # once each: every word is checked against every base
   h=$(printf '%s' "$flat" | sed -E \
     -e 's#\$HOME([^A-Za-z0-9_]|$)#~\1#g' \
     -e 's#(^|[[:space:]=:(<>|;&`])(~[A-Za-z0-9._-]*|/Users/[^/[:space:]:]+|/var/root)(/|[[:space:]:;&|)]|$)#\1~\3#g')
@@ -149,10 +162,10 @@ cred_path() { # prints the first word that names a protected path
   for t in $toks; do
     case $prev in cd | pushd | -C | --directory)
       case $t in
-        "~") bases="$bases$nl/" ;;
-        "~/"*) bases="$bases$nl${t#\~}" ;;
-        /* | -* | \$*) ;;
-        *) [ -n "$r" ] && bases="$bases$nl$r/$t" ;;
+        "~") add / ;;
+        "~/"*) add "${t#\~}" ;;
+        /* | -* | \$* | .) ;;
+        *) [ -n "$r" ] && add "$r/$t" ;;
       esac ;;
     esac
     prev=$t
@@ -192,10 +205,8 @@ outward='\bssh\b.*\b(sudo|rsync|rm |mv |cp |chown|chmod|systemctl|nohup|tee )'
 outward="$outward"'|\baws +(ec2 +(start|stop|reboot|terminate|modify|create|delete)|ecs +(update|run-task|stop-task|create|delete|register|deregister)|rds +(modify|delete|reboot|restore|create|start|stop)|iam +(create|put|attach|detach|delete|update|add|remove)|s3 +(rm|sync|cp|mv|rb)|s3api +(put|delete|create)|secretsmanager +(put|update|create|delete|rotate)|ssm +(put|delete|send-command|start-automation)|lambda +(invoke|update|create|delete)|wafv2 +(update|associate|disassociate|create|delete|put)|elbv2 +(create|modify|delete|register|deregister|set)|scheduler +(create|update|delete)|cloudformation +(create|update|delete|deploy)|eks +(update|create|delete)|route53 +change)'
 outward="$outward"'|\b(terraform|tofu)( +-chdir=[^ ]+)? +(apply|destroy|import)|\bgh +pr +(close|reopen|merge)|\bglab +mr +(close|merge|reopen)|\bglab +api +.*(--method|-X) +(PUT|DELETE)'
 outward="$outward"'|\bgit +(branch +-D|stash +drop|reset +--hard|rebase +--root|filter-repo|filter-branch)'
-# Quoted text counts only when something here could run it: a remote shell, a tool
-# that takes a command string, or a pipe into a shell.
-acts=$cmdpos
-printf '%s' "$cmdpos" | grep -Eq '\b(ssh|tmux|watch|parallel|osascript)\b|\| *([^ ;&|]*/)?(env +)?(ba|z|da|k)?sh\b' && acts=$flat
+# a pipe into a shell can run text that a search tool printed
+printf '%s' "$cmdpos" | grep -Eq '\|[^;&|]*\b(ba|z|da|k)?sh\b' && acts=$flat
 if printf '%s' "$acts" | grep -Eq "$outward"; then
   decide ask "Outward or destructive action. Name the approved plan step it belongs to before Brandon confirms."
 fi
@@ -297,4 +308,6 @@ if printf '%s' "$flat" | grep -Eq '\bgit( +(-[Cc] +[^ ]+|--[a-z-]+(=[^ ]+)?))* +
     is_main "$dst" && risky "push to $dst"
   done
 fi
+# the Codex adapter asks for this, so silence from a broken guard can't pass for approval
+[ -z "${GUARD_ACK:-}" ] || echo checked
 exit 0
