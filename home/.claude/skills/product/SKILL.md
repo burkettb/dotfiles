@@ -1,12 +1,13 @@
 ---
 name: product
-description: "Use for /product or when Brandon asks for product discovery, reinvention or a v2 sprint. Find, prototype and compare new features and easier, more enjoyable ways to use a product. Use /hunt for bugs, /drain for approved tasks and /panel to grade an existing artifact."
+description: "Use for /product or when Brandon asks for product discovery, reinvention, a v2 sprint or a product case for a rewrite or platform change. Find, prototype and compare new features and easier, more enjoyable ways to use a product. Use /hunt for bugs, /drain for approved tasks and /panel to grade an existing artifact."
 ---
 
 # Product
 
-Pick a task people care about. What could they do tomorrow that's hard, tedious or impossible today?
-Aim for a change they'd notice in one side-by-side comparison.
+Start with the outcome people want. If we started over today, would we even build this product
+the same way? Treat the existing workflow, architecture and platform as choices you can challenge.
+Respect explicit constraints. Separate them from assumptions inherited from the current design.
 
 ## Set the scope
 
@@ -19,7 +20,9 @@ Run only on request. Never schedule it. Match `/product [explore|prototype|build
 - **Build** within the agreed scope. If Brandon already picked a narrow change, skip competing concepts
   and scoring. Implement it and test against today's flow. For a larger build, agree on a short spec first.
 
-Default to one journey. Divide the time and usage budget among research, experiments and review.
+Look across the product before narrowing an open-ended request. Trace friction across workflows.
+Use a representative task to test a direction. Broaden the test if it shifts work onto someone else.
+Divide the time and usage budget among research, experiments and review.
 Reserve time for checks and handoff. Cut weaker ideas first. Don't start paid work without approval.
 Reconcile active work, branches, commits and PRs across participating machines before assigning work.
 Pause new builds at three PRs awaiting Brandon's review.
@@ -42,7 +45,10 @@ Separate observations from hypotheses. Missing documentation doesn't prove a com
 
 Give independent workers the same task and constraints before sharing ideas. Explore a new capability,
 a different interaction, what could disappear entirely and a wildcard borrowed from another field.
-Ask what each unlocks, who benefits and what could prove it wrong. Combine duplicates.
+For broad discovery, compare the strongest improvement to today's approach with a fresh start.
+Consider changing the product's purpose, replacing a workflow, replatforming or rewriting it.
+For each idea, name the constraint it removes, who benefits and what would prove it wrong.
+Combine duplicates.
 Keep today's flow plus at most three distinct challengers. Leave room for a surprising long shot.
 
 Compare the shortlist before investing in code. Have independent reviewers try anonymously labeled options
@@ -55,18 +61,23 @@ Multiply by weight, sum and divide by 10 for a score out of 100.
 
 | Criterion | Weight |
 | --- | ---: |
-| Impact on the primary task | 25 |
+| Improvement in the end result | 30 |
 | Reach and frequency | 15 |
-| Product fit | 15 |
-| Usability | 15 |
-| Novelty | 10 |
+| Fit with user needs | 15 |
+| Ease and enjoyment of use | 20 |
+| New capabilities people value | 10 |
 | Evidence | 10 |
-| Cost to build and maintain (higher is easier) | 10 |
 
-Show confidence, disagreements and the strongest case against the favorite.
+Rank user benefit separately from effort. Show confidence, disagreements and the strongest case
+against the favorite. Compare migration costs, disruption, ongoing maintenance and what users lose.
+A high score alone can't justify a rebuild.
 If nothing beats today's experience by enough to justify the tradeoff, recommend keeping it and skip the build.
 
-For prototype or build, make the two strongest contenders runnable on the same task, fixtures and starting state.
+In prototype and open-ended build runs, test two runnable alternatives on the same task and fixtures.
+For a major change in prototype or build mode, test the riskiest assumption first. Compare it with the best incremental
+option on the same outcome. Define what would rule it out. Show a staged transition and rollback.
+Recommend a new direction even if it exceeds the current build budget. Get Brandon's agreement
+on the scope before starting a rewrite or migration.
 Keep experiments isolated. Mark mocks. Repeat the blind comparison with working demos and observed results.
 In build, integrate only the winner. Run up to three rounds of testing the journey, independent critique
 and revision. Stop early if gains stall or the premise fails. Recheck the final version against the baseline,
@@ -75,6 +86,8 @@ run relevant project checks and review the diff.
 ## Show one decision
 
 Lead with today's experience beside the recommendation, what changed, why and one question.
+Show the actual result people care about, such as the finished video or time to recover a draft.
+A mockup can test an interaction. It can't establish the quality of an output it doesn't produce.
 
 > Today you scrub through each take. In B you can audition the same line across takes.
 > I'd keep B for picking a read. Would you miss seeing the timeline while you choose?
