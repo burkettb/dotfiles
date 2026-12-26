@@ -42,28 +42,74 @@ fi
 # tmux stores the resolved path, so compare against the same form
 selected=$(cd "$selected" && pwd -P) || exit 1
 
-# Session names come from the folder name. If a session with that name already
-# belongs to a different folder (ngd/api vs dev/api), try parent_folder, then
-# the whole path under ~.
-session_path() {
-    tmux list-sessions -F '#{session_name}	#{session_path}' 2>/dev/null |
-        awk -F'\t' -v n="$1" '$1 == n { print $2 }'
+# Reuse the directory even if a shorter name has since freed up.
+taken=()
+matches=()
+while IFS= read -r row; do
+    # Split only on the separator. Tabs in the path are significant.
+    session=${row%%$'\t'*}
+    owner=${row#*$'\t'}
+    if [[ $owner == "$selected" ]]; then
+        matches+=("$session")
+    fi
+    taken+=("$session")
+done < <(tmux list-sessions -F '#{session_name}	#{session_path}' 2>/dev/null)
+
+has_name() {
+    local target=$1 session
+    shift
+    for session in "$@"; do
+        [[ $session == "$target" ]] && return 0
+    done
+    return 1
 }
+
+# Try the folder, parent_folder, then the path under ~ with a suffix if needed.
 base=$(basename "$selected")
 rel=${selected#"$(cd "$HOME" && pwd -P)"/}
-for name in "$base" "$(basename "$(dirname "$selected")")_$base" "${rel//\//_}"; do
-    name=$(printf '%s' "$name" | tr '.:' '__')
-    owner=$(session_path "$name")
-    [[ -z $owner || $owner == "$selected" ]] && break
+names=("$base" "$(basename "$(dirname "$selected")")_$base" "${rel//\//_}")
+names=("${names[@]//[.:]/_}")
+
+# Prefer the project name over a generic session started in the same folder.
+if (( ${#matches[@]} )); then
+    for name in "${names[@]}"; do
+        if has_name "$name" "${matches[@]}"; then
+            exec tmux switch-client -t="$name"
+        fi
+    done
+
+    # Earlier numbered sessions may have closed. Pick the lowest remaining one.
+    prefix="${names[2]}_"
+    lowest=
+    for session in "${matches[@]}"; do
+        [[ $session == "$prefix"* ]] || continue
+        suffix=${session#"$prefix"}
+        [[ $suffix =~ ^([2-9]|[1-9][0-9]+)$ ]] || continue
+        # Compare decimal strings so a long suffix can't overflow Bash integers.
+        if [[ -z $lowest || ${#suffix} -lt ${#lowest} ||
+              ( ${#suffix} -eq ${#lowest} && $suffix < $lowest ) ]]; then
+            lowest=$suffix
+        fi
+    done
+    if [[ -n $lowest ]]; then
+        exec tmux switch-client -t="$prefix$lowest"
+    fi
+    exec tmux switch-client -t="${matches[0]}"
+fi
+
+for name in "${names[@]}"; do
+    has_name "$name" "${taken[@]}" || break
+done
+prefix=$name
+suffix=2
+while has_name "$name" "${taken[@]}"; do
+    name="${prefix}_$suffix"
+    ((suffix++))
 done
 
 if [[ -z ${TMUX:-} ]] && ! pgrep tmux >/dev/null; then
-    tmux new-session -s "$name" -c "$selected"
-    exit 0
+    exec tmux new-session -s "$name" -c "$selected"
 fi
 
-if ! tmux has-session -t="$name" 2>/dev/null; then
-    tmux new-session -ds "$name" -c "$selected"
-fi
-
+tmux new-session -ds "$name" -c "$selected" || exit 1
 tmux switch-client -t="$name"
