@@ -13,6 +13,13 @@
 .env.*
 *.pem
 *.key
+*.p12
+*.pfx
+credentials*
+secrets/
+.secrets/
+.netrc
+.npmrc
 id_rsa*
 id_ed25519*
 

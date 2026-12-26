@@ -5,22 +5,35 @@
 # 15 minutes, and this says so when those fetches stop working.
 #
 #   dotfiles-status         one line per problem
-#   dotfiles-status --tmux  a compact status-bar segment, e.g. "dotfiles ↓2 ●1"
+#   dotfiles-status --quick reuse a successful link check for five minutes
+#   dotfiles-status --tmux  same five-minute cache, compact status-bar output
 repo="$HOME/.dotfiles"
+state="$HOME/.local/state/dotfiles"
 [[ -x $repo/install.sh ]] || exit 0
 tmux=false
 [[ ${1:-} == --tmux ]] && tmux=true
 notes=() marks=()
 
-# Links: a file was added, renamed, or deleted in home/, or an app replaced a link
-if ! check=$("$repo/install.sh" --check 2>&1); then
+# Shell startup and tmux share only the last successful link check.
+# Manual checks always run. Git and background fetch status are always live.
+stamp="$state/links-ok"
+check_links() {
+    if [[ ${1:-} == --quick || ${1:-} == --tmux ]]; then
+        [[ -f $stamp && -n $(find "$stamp" -mmin -5 2>/dev/null) ]] && return 0
+    fi
+    if check=$("$repo/install.sh" --check 2>&1); then
+        touch "$stamp" 2>/dev/null || :
+        return 0
+    fi
+    rm -f "$stamp" 2>/dev/null
     count=$(printf '%s\n' "$check" | wc -l | tr -d ' ')
     first=$(printf '%s\n' "$check" | head -1)
     (( count > 1 )) && first="$first (+$((count - 1)) more)"
     [[ $first == *gitconfig* ]] || first="$first. Run ~/.dotfiles/install.sh"
     notes+=("$first")
     marks+=("links")
-fi
+}
+check_links "$@"
 
 # Uncommitted edits: yours, or an app or agent writing through a link
 changed=$(git -C "$repo" status --porcelain 2>/dev/null | cut -c4- | sed 's|^home/||')
@@ -58,7 +71,6 @@ fi
 
 # Background fetches: not set up on this Mac, not running, or failing
 # (offline, GitHub down). Any of those would hide new commits on main.
-state="$HOME/.local/state/dotfiles"
 old() { [[ ! -f $1 || -n $(find "$1" -mmin +60 2>/dev/null) ]]; }
 if [[ ! -f $HOME/Library/LaunchAgents/com.burkettb.dotsync.plist ]]; then
     notes+=("nothing checks GitHub for changes. Run dotsync --install-agent once")

@@ -28,8 +28,9 @@ Everything drafted for another human should read like Brandon typed it quickly b
 
 ## Banned (the AI tells)
 
-Everything banned in CLAUDE.md, plus:
-
+- "it's worth noting", "delve", "robust", "seamless", "leverage", "comprehensive", "streamline", "crucial", "underscore", "showcase", "testament"
+- "this isn't just X, it's Y", forced groups of three, rhetorical-question transitions, "serves as"/"stands as"/"boasts" where "is" or "has" works
+- Exclamation marks, emoji, em dashes, mid-sentence colons, "Great question", "You're absolutely right", "Hope this helps"
 - "I'd be happy to", "Certainly", "Let me know if you have any questions!", "It's important to note", "furthermore", "utilize"
 - Curly quotes
 - Restating the request back before answering it
