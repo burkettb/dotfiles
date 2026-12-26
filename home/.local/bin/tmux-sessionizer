@@ -42,28 +42,45 @@ fi
 # tmux stores the resolved path, so compare against the same form
 selected=$(cd "$selected" && pwd -P) || exit 1
 
-# Session names come from the folder name. If a session with that name already
-# belongs to a different folder (ngd/api vs dev/api), try parent_folder, then
-# the whole path under ~.
-session_path() {
-    tmux list-sessions -F '#{session_name}	#{session_path}' 2>/dev/null |
-        awk -F'\t' -v n="$1" '$1 == n { print $2 }'
+# Reuse the directory even if a shorter name has since freed up.
+taken=()
+existing=
+while IFS=$'\t' read -r session owner; do
+    if [[ $owner == "$selected" ]]; then
+        existing=$session
+        break
+    fi
+    taken+=("$session")
+done < <(tmux list-sessions -F '#{session_name}	#{session_path}' 2>/dev/null)
+if [[ -n $existing ]]; then
+    exec tmux switch-client -t="$existing"
+fi
+
+in_use() {
+    local session
+    for session in "${taken[@]}"; do
+        [[ $session == "$1" ]] && return 0
+    done
+    return 1
 }
+
+# Try the folder, parent_folder, then the path under ~ with a suffix if needed.
 base=$(basename "$selected")
 rel=${selected#"$(cd "$HOME" && pwd -P)"/}
 for name in "$base" "$(basename "$(dirname "$selected")")_$base" "${rel//\//_}"; do
-    name=$(printf '%s' "$name" | tr '.:' '__')
-    owner=$(session_path "$name")
-    [[ -z $owner || $owner == "$selected" ]] && break
+    name=${name//[.:]/_}
+    in_use "$name" || break
+done
+prefix=$name
+suffix=2
+while in_use "$name"; do
+    name="${prefix}_$suffix"
+    ((suffix++))
 done
 
 if [[ -z ${TMUX:-} ]] && ! pgrep tmux >/dev/null; then
-    tmux new-session -s "$name" -c "$selected"
-    exit 0
+    exec tmux new-session -s "$name" -c "$selected"
 fi
 
-if ! tmux has-session -t="$name" 2>/dev/null; then
-    tmux new-session -ds "$name" -c "$selected"
-fi
-
+tmux new-session -ds "$name" -c "$selected" || exit 1
 tmux switch-client -t="$name"
