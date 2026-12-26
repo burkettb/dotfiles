@@ -280,6 +280,7 @@
     }
   },
   "skipWorkflowUsageWarning": true,
+  "tui": "fullscreen",
   "agentPushNotifEnabled": false,
   "env": {
     "UV_CACHE_DIR": "/tmp/claude/uv-cache"
