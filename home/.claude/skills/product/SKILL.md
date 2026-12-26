@@ -13,8 +13,11 @@ Aim for a change they'd notice in one side-by-side comparison.
 Run only on request. Never schedule it. Match `/product [explore|prototype|build] [focus]` or plain language to the scope Brandon gave you.
 
 - **Explore** by default. Stay read-only. Compare ideas in chat. No files, tickets or memory writes.
+  For quick ideas, work solo and skip the full review. Lead with a few concise directions and one
+  recommendation. Stop there without delegating or scoring.
 - **Prototype** competing ideas locally. Give each one a runnable path. Stop at the comparison.
-- **Build** the winning direction within the agreed scope. For a larger build, agree on a short spec first.
+- **Build** within the agreed scope. If Brandon already picked a narrow change, skip competing concepts
+  and scoring. Implement it and test against today's flow. For a larger build, agree on a short spec first.
 
 Default to one journey. Divide the time and usage budget among research, experiments and review.
 Reserve time for checks and handoff. Cut weaker ideas first. Don't start paid work without approval.
@@ -42,11 +45,13 @@ a different interaction, what could disappear entirely and a wildcard borrowed f
 Ask what each unlocks, who benefits and what could prove it wrong. Combine duplicates.
 Keep today's flow plus at most three distinct challengers. Leave room for a surprising long shot.
 
-Score the shortlist before investing in code. Have independent reviewers try anonymously labeled options
+Compare the shortlist before investing in code. Have independent reviewers try anonymously labeled options
 in shuffled order, including today's flow. Withhold authors, pitches, your preference and other scores.
 In explore, use comparable walkthroughs. Label any solo assessment or limits to blinding.
 
-Rate each 0–10. Multiply by weight, sum and divide by 10 for a score out of 100.
+If the evidence is too thin to rank the options, skip scores and rankings. Say what to test next.
+Otherwise, rate each criterion 0–10 and explain what evidence supports each score.
+Multiply by weight, sum and divide by 10 for a score out of 100.
 
 | Criterion | Weight |
 | --- | ---: |
@@ -58,7 +63,7 @@ Rate each 0–10. Multiply by weight, sum and divide by 10 for a score out of 10
 | Evidence | 10 |
 | Cost to build and maintain (higher is easier) | 10 |
 
-Justify each rating. Show confidence, disagreements and the strongest case against the favorite.
+Show confidence, disagreements and the strongest case against the favorite.
 If nothing beats today's experience by enough to justify the tradeoff, recommend keeping it and skip the build.
 
 For prototype or build, make the two strongest contenders runnable on the same task, fixtures and starting state.
