@@ -126,6 +126,12 @@ expect "quiet no-op logs nothing" "$lines" "$(wc -l < "$log")"
 expect "plural" "2 commits behind main" "$(status)"
 
 # --apply
+out=$(sync --apply ""); rc=$?
+check "empty revision exits 2" test "$rc" -eq 2
+expect "explains the empty revision" "revision cannot be empty" "$out"
+expect "empty revision doesn't move HEAD" "$before" "$(head_)"
+check "empty revision links nothing" test ! -e "$HOME/.sync-test-a"
+
 reviewed=$(git -C "$HOME/.dotfiles" rev-parse origin/main~1)
 out=$(sync --apply "$reviewed")
 expect "apply stops at the reviewed commit" "$reviewed" "$(head_)"
