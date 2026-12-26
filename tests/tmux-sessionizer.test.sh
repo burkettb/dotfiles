@@ -37,6 +37,8 @@ check() { # description, expected name, optional "reuse"
 session() { printf '%s\t%s\n' "$1" "$2" >> "$HOME/sessions"; }
 : > "$HOME/sessions"
 check "keep the short name and spaces" "my_app v2"
+session "different project" "$project"$'\t'
+check "a trailing tab makes a different directory" "my_app v2"
 session "my_app v2" "$project-old"
 check "try the parent" "team_my_app v2"
 session "team_my_app v2" "$HOME/other"

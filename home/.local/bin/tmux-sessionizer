@@ -45,7 +45,10 @@ selected=$(cd "$selected" && pwd -P) || exit 1
 # Reuse the directory even if a shorter name has since freed up.
 taken=()
 existing=
-while IFS=$'\t' read -r session owner; do
+while IFS= read -r row; do
+    # Split only on the separator. Tabs in the path are significant.
+    session=${row%%$'\t'*}
+    owner=${row#*$'\t'}
     if [[ $owner == "$selected" ]]; then
         existing=$session
         break
