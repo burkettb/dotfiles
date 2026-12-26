@@ -16,6 +16,7 @@ cask "font-meslo-lg-nerd-font"   # iTerm's font
 # Personal
 brew "ollama"               # Local LLMs (~/dev/localai)
 cask "anki"                 # Flashcards
+cask "companion"            # Stream Deck server (argo runs it via launchd)
 cask "discord"              # Chat
 cask "dropbox"              # File sync
 cask "figma"                # Design

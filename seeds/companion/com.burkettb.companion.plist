@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+Bitfocus Companion server for the Stream Deck, without the GUI launcher.
+Admin UI: port 8000 on all interfaces. Config lives in the default
+~/Library/Preferences/companion-nodejs/. Install the app with
+`brew install --cask companion`. The node version comes from the app's
+package.json so a brew upgrade that moves to a new runtime keeps working.
+Copy it in (a real file, not a link: launchd may skip a symlinked plist), then load:
+  cp ~/.dotfiles/seeds/companion/com.burkettb.companion.plist ~/Library/LaunchAgents/
+  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.burkettb.companion.plist
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.burkettb.companion</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/sh</string>
+        <string>-c</string>
+        <string>r=/Applications/Companion.app/Contents/Resources; v=$(sed -n 's/.*"node": *"\([0-9]*\)\..*/\1/p' "$r/package.json"); exec "$r/node-runtimes/node$v/bin/node" "$r/main.js" --admin-address 0.0.0.0 --admin-port 8000 --log-level info</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>30</integer>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+    <key>StandardOutPath</key>
+    <string>/Users/brandon/Library/Logs/companion.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/brandon/Library/Logs/companion.log</string>
+</dict>
+</plist>
