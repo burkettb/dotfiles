@@ -32,11 +32,14 @@ echo match.txt
 EOF
 chmod +x "$tmp/fzf-tmux" "$tmp/rga"
 
+queries=("don't" '  two  words  ' "it's 'quoted'" '--help' '' '$(echo expanded)' $'a\tb\nc' '~/src' '=sh')
 for shell in /bin/bash /bin/zsh; do
-    for query in "don't" '  two  words  ' "it's 'quoted'" '--help' '' '$(echo expanded)' $'a\tb\nc'; do
-        env -i HOME="$tmp" PATH="$tmp:/usr/bin:/bin" SHELL="$shell" expected="$query" \
-            "$shell" -f -c 'source "$1"; nvim() { [[ $1 == match.txt ]]; }; fif "$expected"' \
-            test "$common" </dev/null || { echo "FAIL $shell fif [$query]"; exit 1; }
+    for runner in /bin/bash /bin/zsh; do
+        for query in "${queries[@]}"; do
+            env -i HOME="$tmp" PATH="$tmp:/usr/bin:/bin" SHELL="$runner" expected="$query" \
+                "$shell" -f -c 'source "$1"; nvim() { [[ $1 == match.txt ]]; }; fif "$expected"' \
+                test "$common" </dev/null || { echo "FAIL $shell -> $runner fif [$query]"; exit 1; }
+        done
+        echo "ok    $shell -> $runner fif preserves the initial query and reload binding"
     done
-    echo "ok    $shell fif preserves the initial query and reload binding"
 done

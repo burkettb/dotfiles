@@ -71,9 +71,11 @@ alias serve="python -m http.server"
 # Find in files with ripgrep and fzf
 fif() {
     local RG_PREFIX="rga --files-with-matches --hidden --glob '!.git/*' --glob '!node_modules/*' --"
+    # Close the single-quoted query, emit a literal apostrophe, then reopen it.
+    local escaped_quote="'\\''"
     local file
     file="$(
-        FZF_DEFAULT_COMMAND="$RG_PREFIX $(printf '%q' "$1")" \
+        FZF_DEFAULT_COMMAND="$RG_PREFIX '${1//\'/$escaped_quote}'" \
             fzf-tmux -- --sort --preview="[[ ! -z {} ]] && rga --hidden --pretty --context 5 -- {q} {}" \
                 --phony -q "$1" \
                 --bind "change:reload:$RG_PREFIX {q}" \
