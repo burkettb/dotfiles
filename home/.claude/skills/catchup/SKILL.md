@@ -1,11 +1,11 @@
 ---
 name: catchup
-description: Rebuild where a project stands after time away, from DevCenter tasks and context, local git state, CI, open PRs/MRs, and what the last few threads left unfinished. Ends with Brandon's action items. Use when Brandon asks for the status of a repo or project, what's left, where he left off, what he needs to do, or says it's been a while since he touched something. Read-only apart from git fetch.
+description: Rebuild where a project stands after time away, from DevCenter tasks and context, local git state, CI, open PRs/MRs, and what the last few threads left unfinished. Ends with Brandon's action items. Use when Brandon asks for the status of a repo or project, what's left, where he left off, what he needs to do, or says it's been a while since he touched something. Read-only apart from git fetch until Brandon picks a follow-up.
 ---
 
 # Catch up
 
-Brandon is coming back to a project and wants to know where it stands and what's his to do, in about a minute of reading. Gather state from every place it lives, check the sources against each other, and report. Read-only apart from `git fetch`: change nothing in his work or in DevCenter, and offer fixes at the end.
+Brandon is coming back to a project and wants to know where it stands and what's his to do, in about a minute of reading. Gather state from every place it lives, check the sources against each other, and report. Read-only apart from `git fetch`: change nothing in his work or in DevCenter, and offer fixes and follow-ups at the end. Act only on the ones he picks.
 
 ## 1. Pick the scope
 
@@ -35,6 +35,8 @@ The useful findings are where sources disagree:
 - Action items a past thread handed Brandon that nothing shows as done.
 - Lines in context.md that the git history or CI contradicts.
 
+For each open PR or live branch, decide CONTINUE, REWORK or DROP from evidence: already merged or closed, the problem fixed or the code removed on the default branch, someone else's PR further along, or base changes that break its design (a changed API, moved files). A clean rebase doesn't prove it still fits. DROP needs clear evidence; borderline is CONTINUE.
+
 ## 4. Report
 
 Use this shape. Aim for under 250 words: keep the loose ends that change what Brandon does next and offer the rest as a longer list. Drop any line with nothing under it.
@@ -43,7 +45,7 @@ Use this shape. Aim for under 250 words: keep the loose ends that change what Br
 <project>: <what it is and its current focus, one line>
 
 Where it stands: <2-4 lines: what was done recently, what's live per CI>
-In flight: <branch / PR / task, its state, last touched date>
+In flight: <branch / PR / task, its state, last touched date, CONTINUE|REWORK|DROP: one-line reason>
 Your move: <ranked, at most 5, each concrete: what only Brandon can do>
 Loose ends: <at most 5: stashes, unpushed or uncommitted work, stale branches, drift>
 READ: <at most 2 things he must understand before acting, only if they exist>
@@ -51,3 +53,7 @@ Start with: <the one next step, and whether to do it here or in a fresh thread>
 ```
 
 Then list the DevCenter fixes the reconcile step turned up. The CLI covers `devcenter task add "<title>" --notes "..."`, `devcenter task start|done <id>`, `devcenter task set <id> <backlog|next|in_progress|blocked|done>`, and `devcenter log "<entry>"`. Context, notes, and decision changes are direct edits to `.devcenter/` files, so show them as the exact old and new lines. Apply nothing unless he says yes.
+
+Offer each In flight verdict as a numbered one-word follow-up ("drop 2", "modernize 1"). Act only when Brandon picks one:
+- Drop: close only PRs this work opened, with a one-line reason, and never a teammate's. Stop processes only by a recorded PID or task id, never by port or name.
+- Modernize: rebase in a separate worktree if the checkout is dirty, compare with `git range-diff`, run the touched area's checks, and hand Brandon the force-push command instead of running it.

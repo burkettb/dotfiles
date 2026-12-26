@@ -14,6 +14,7 @@ Rules:
 - Score with these anchors. 10: nothing a strong expert would change. 9: meets every criterion, nothing worth blocking on. 7: works, with clear gaps. 5: works, with major gaps. 3: the core is broken.
 - A score below target needs at least one finding behind it. A score at or above target can't have an open BLOCKER or ISSUE in its category.
 - Severity, by asking "if this shipped as is, what goes wrong, and for whom?" BLOCKER: broken, unsafe, or misses the goal. ISSUE: a real cost to users or maintainers, fix before calling it done. NIT: taste or polish, optional.
+- Don't mark Tests down for a narrow fix or polish that comes with proof. Do flag tests that are redundant or check implementation details.
 - Ceiling: what this direction scores if executed well. A ceiling below target must name the structural cause that caps it. "Needs polish" isn't one.
 
 Reply in exactly this shape, and nothing longer than it needs:
