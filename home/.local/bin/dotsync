@@ -23,7 +23,14 @@ label=com.burkettb.dotsync
 plist="$HOME/Library/LaunchAgents/$label.plist"
 mode=${1:-}
 case $mode in
-    ''|--quiet|--apply|--install-agent|--uninstall-agent) ;;
+    ''|--quiet|--install-agent|--uninstall-agent) ;;
+    --apply)
+        target=${2-origin/main}
+        if [[ -z $target ]]; then
+            printf 'dotsync: --apply revision cannot be empty\n' >&2
+            exit 2
+        fi
+        ;;
     *) printf 'usage: dotsync [--quiet | --apply [<rev>] | --install-agent | --uninstall-agent]\n' >&2; exit 2 ;;
 esac
 [[ -x $repo/install.sh ]] || exit 0
@@ -129,7 +136,6 @@ printf '%s\n' "$$" > "$lock/pid"
 export GIT_TERMINAL_PROMPT=0            # fail instead of waiting on a prompt
 
 if [[ $mode == --apply ]]; then
-    target=${2:-origin/main}
     rc=0
     if ! new=$(git -C "$repo" rev-parse --verify --quiet "$target^{commit}"); then
         say "$target is not a commit in ~/.dotfiles"
