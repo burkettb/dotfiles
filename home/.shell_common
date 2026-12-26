@@ -74,7 +74,7 @@ fif() {
     local file
     file="$(
         FZF_DEFAULT_COMMAND="$RG_PREFIX $(printf '%q' "$1")" \
-            fzf-tmux --sort --preview="[[ ! -z {} ]] && rga --hidden --pretty --context 5 -- {q} {}" \
+            fzf-tmux -- --sort --preview="[[ ! -z {} ]] && rga --hidden --pretty --context 5 -- {q} {}" \
                 --phony -q "$1" \
                 --bind "change:reload:$RG_PREFIX {q}" \
                 --preview-window="70%:wrap"

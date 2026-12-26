@@ -9,6 +9,8 @@ cd "$tmp"
 cat > "$tmp/fzf-tmux" <<'EOF'
 #!/bin/bash
 set -eu
+[[ $1 == -- ]] # Stop fzf-tmux from consuming queries like --help.
+shift
 while (( $# )); do
     case $1 in
         -q) query=$2; shift ;;
