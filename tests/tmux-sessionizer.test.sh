@@ -51,6 +51,21 @@ check "skip occupied suffixes" "dev_team_my_app v2_3"
 session "dev_team_my_app v2_3" "$project"
 check "reuse the exact directory even after shorter names free up" "dev_team_my_app v2_3" reuse
 
+# A generic session can start in the same directory as the project session.
+: > "$HOME/sessions"
+session 0 "$project"
+session "my_app v2" "$project"
+check "prefer the project name over an earlier generic session" "my_app v2" reuse
+: > "$HOME/sessions"
+session "my_app v2" "$project"
+session 0 "$project"
+check "prefer the project name in either order" "my_app v2" reuse
+: > "$HOME/sessions"
+session "my_app v2" "$HOME/other"
+session 0 "$project"
+session "team_my_app v2" "$project"
+check "prefer the parent name when the short name is taken" "team_my_app v2" reuse
+
 # Another client could claim the name between listing and creation.
 : > "$HOME/sessions"
 if got=$(CREATE_STATUS=1 "$script" "$project") || [[ $got == *switch-client* ]]; then
