@@ -5,7 +5,7 @@ description: Watch an open PR through CI and review bots, fix what's real, and s
 
 # Babysit
 
-Brandon saying babysit or get it green authorizes pushing fix commits to this PR's branch. If he only asked you to watch, stay read-only and report. Neither covers merging, force-pushing, pushing to the default branch, or replying to a human.
+Brandon saying babysit authorizes pushing fix commits to this PR's branch. If he only asks you to watch or get it green, stay read-only and report. Neither covers merging, force-pushing, pushing to the default branch, or replying to a human.
 
 ## Waiting
 
