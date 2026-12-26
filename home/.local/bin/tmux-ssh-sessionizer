@@ -9,17 +9,30 @@ parse_ssh_hosts() {
     (( ${#files[@]} )) || return 0
 
     awk '
+        function emit(host) {
+            if (host == "" || host ~ /^!/ || host ~ /[*?[:space:]]/ || seen[host]++) return
+            print host
+        }
         sub(/^[[:space:]]*[Hh][Oo][Ss][Tt]([[:space:]]*=|[[:space:]]+)/, "") {
-            # Match quoted tokens first so only an unquoted # starts a comment.
-            # \047 is a single quote inside this shell-quoted awk program.
-            while (match($0, /^[[:space:]]*("[^"]*"|\047[^\047]*\047|[^[:space:]#"\047]+)/)) {
-                host = substr($0, 1, RLENGTH)
-                $0 = substr($0, RLENGTH + 1)
-                sub(/^[[:space:]]+/, "", host)
-                if (host ~ /^["\047]/) host = substr(host, 2, length(host) - 2)
-                if (host == "" || host ~ /^!/ || host ~ /[*?[:space:]]/ || seen[host]++) continue
-                print host
+            # Only unquoted whitespace or a comment ends an alias.
+            host = quote = ""
+            for (i = 1; i <= length($0); i++) {
+                c = substr($0, i, 1)
+                if (quote != "") {
+                    if (c == quote) quote = ""
+                    else host = host c
+                } else if (c == "\"" || c == "\047") {
+                    quote = c
+                } else if (c == "#") {
+                    break
+                } else if (c ~ /[[:space:]]/) {
+                    emit(host)
+                    host = ""
+                } else {
+                    host = host c
+                }
             }
+            if (quote == "") emit(host)
         }
     ' "${files[@]}"
 }
