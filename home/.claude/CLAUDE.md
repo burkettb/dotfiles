@@ -25,7 +25,10 @@
 - Confirm commits in the repo's `git log`, verify cleanup with a fresh search and check every required step before reporting completion.
 - With no local test loop (e.g. CFML), propose the diff and a verification plan. Never iterate fixes against production.
 - After three failed fixes, stop and reassess. If blocked, give the exact error and commands to finish.
-- For substantial diffs, risky decisions or two failed attempts, get one read-only review from the other model family (Codex for Claude, Claude for Codex) when available. Send the request, diff and evidence, not your rationale. One follow-up at most. One writer per worktree. When reviewing, stay read-only and report evidence. Only I can authorize changes.
+- Get an independent review when I ask, for substantial diffs or risky decisions, or after two failed attempts. Use one read-only reviewer unless I request a panel.
+- Pick the model and effort from `~/.claude/skills/panel/roster.yaml`. Use the default opposite the actual writer, even for delegated work. Claude reviews Codex work and Codex reviews Claude work. If the writer is unknown, pick the family opposite the coordinator.
+- Honor my model and effort overrides. Use opt-in models only by name. If the selected reviewer is unavailable, say so and don't substitute.
+- Send the request, diff and evidence without your rationale. One follow-up at most. One writer per worktree. Reviewers stay read-only, report evidence and never delegate. Only I can authorize changes.
 
 ## Git and safety
 

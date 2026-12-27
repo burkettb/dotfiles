@@ -1,6 +1,6 @@
 ---
 name: drain
-description: Work through approved DevCenter tasks without Brandon. Each eligible `next` task with an objective done-check gets its own worktree and branch, a fix proven by that check, a review by the orchestrating agent, and a draft PR for Brandon. Use when Brandon says drain, drain the backlog, work the queue, burn usage on the backlog, or run the overnight or pre-reset drain.
+description: Work through approved DevCenter tasks without Brandon. Each eligible `next` task with an objective done-check gets its own worktree and branch, a fix proven by that check, coordinator checks, an independent review and a draft PR for Brandon. Use when Brandon says drain, drain the backlog, work the queue, burn usage on the backlog, or run the overnight or pre-reset drain.
 ---
 
 # Drain
@@ -79,6 +79,7 @@ A worker ends with `READY` (a local branch, commits and a PR body) or `PARKED`. 
 1. The branch's merge base with `origin/<default>` is a recent commit on the default branch, and `git log --format='%G? %H %s' origin/<default>..<branch>` shows only signed commits (`G` or `U`) with conventional messages.
 2. `git diff --stat origin/<default>...<branch>` touches only files that fit the task. Read the full diff once against the task's Problem and Check. Park the task when the diff fixes something else, grows well past its size, or weakens, skips or deletes tests or checks.
 3. The worker's report shows the Check failing before the fix and passing after, and the repo's checks passing. If you have time, re-run the Check yourself in the worker's worktree.
+4. Apply the shared cross-family review rule to the worker's exact final diff. Reuse a matching independent review of that diff, including one from a panel. Otherwise get one read-only reviewer. Don't start a panel. If the required review is unavailable or blocking findings remain, park the task (step 6).
 
 Then publish. Run `git push -u origin <branch>` as its own command, then `gh pr create --repo <owner/name> --base <default> --head <branch> --draft --title "<conventional title>" --body-file <file with the worker's body>`. Confirm with `gh pr view <url> --json isDraft,baseRefName,headRefName`.
 
