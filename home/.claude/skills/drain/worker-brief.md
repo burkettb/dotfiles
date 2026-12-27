@@ -19,7 +19,7 @@ Steps:
 3. Make the smallest change that fixes the task. When a regression test is practical, add one that fails before the fix. Don't refactor, rename, reformat, or fix other things you notice. List them for the PR body instead.
 4. Run the task's `Check:` and the repo's checks again. Everything that passed in the baseline must still pass. Never skip, delete or loosen a test or check to get green.
 5. Commit using Conventional Commits without a scope (`type: summary`, imperative, lowercase, under 72 characters), signed, with no attribution trailers and nothing about tools or agents. One logical change per commit. If signing fails, park. Never commit unsigned.
-6. Write the PR body: a few casual sentences on what was wrong, what changed, how the check proved it, and anything unverified or noticed but left alone. End with `Task: [id]`. No headers, no emoji.
+6. Write the PR body: a few casual sentences on what was wrong, what changed, how the check proved it, and anything unverified or noticed but left alone. No headers, no emoji.
 
 Park instead when any of these happens:
 - The check still fails after two genuinely different approaches.
