@@ -66,6 +66,8 @@ Start one `delegate_task` per reviewer, all in parallel, with `role: review`, us
 
 Each reviewer gives a ceiling: what this direction scores if executed well. A ceiling below target must name a structural cause, such as "flat SVG primitives can't show depth at this size". "Needs polish" isn't one. Light gives one overall ceiling and names one alternative. Heavy gives a ceiling per category and one or two sketched alternatives with their own ceilings.
 
+If reviewers split evenly on whether the target is reachable, show both cases and their ceilings. Pause the loop for Brandon's call. Don't add a tie-breaker.
+
 The verdict is one of these:
 - **Climb**: the ceiling reaches the target and there's room left.
 - **Pivot**: most reviewers put the ceiling below target. Name the alternative with the highest ceiling.

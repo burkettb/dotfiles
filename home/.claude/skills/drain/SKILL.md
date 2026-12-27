@@ -55,7 +55,7 @@ Stop the affected repos, or the whole run, when any of these fails:
 - Signing works in each repo, with that repo's own config. Run `git commit-tree -S -m drain-preflight HEAD^{tree}` from inside the repo. It creates an unreferenced signed object and changes nothing else. In Claude Code it has to run outside the sandbox, because it reads the signing public key under `~/.ssh`. `git commit` itself is exempt from the sandbox, so workers aren't affected. If it fails or hangs past 30 seconds, skip that repo. Pushed commits are never unsigned.
 - Each repo has a T3 project, found with `t3_project_list` by `workspaceRoot`. If one is missing, create it with `t3_project_create` for the repo path.
 - The repo's default branch is known (`git remote show origin`).
-- `orchestrator_capabilities` lists the worker model. Call it once.
+- Call `orchestrator_capabilities` once. Before claiming work, verify the worker and its required reviewer from the shared rule are available at the selected efforts. Honor explicit overrides.
 
 ## 4. Claim and dispatch
 

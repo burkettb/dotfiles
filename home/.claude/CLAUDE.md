@@ -27,7 +27,7 @@
 - After three failed fixes, stop and reassess. If blocked, give the exact error and commands to finish.
 - Get an independent review when I ask, for substantial diffs or risky decisions, or after two failed attempts. Use one read-only reviewer unless I request a panel.
 - Pick the model and effort from `~/.claude/skills/panel/roster.yaml`. Use the default opposite the actual writer, even for delegated work. Claude reviews Codex work and Codex reviews Claude work. If the writer is unknown, pick the family opposite the coordinator.
-- Honor my model and effort overrides. Use opt-in models only by name. If the selected reviewer is unavailable, say so and don't substitute.
+- Honor my model and effort overrides. For a model I name outside the roster, use High unless I specify an effort. Use opt-in models only by name. If the selected reviewer is unavailable, say so and don't substitute.
 - Send the request, diff and evidence without your rationale. One follow-up at most. One writer per worktree. Reviewers stay read-only, report evidence and never delegate. Only I can authorize changes.
 
 ## Git and safety
