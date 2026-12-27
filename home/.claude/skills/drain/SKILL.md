@@ -1,6 +1,6 @@
 ---
 name: drain
-description: Work through approved DevCenter tasks without Brandon. Each eligible `next` task with an objective done-check gets its own worktree and branch, a fix proven by that check, coordinator checks, an independent review and a draft PR for Brandon. Use when Brandon says drain, drain the backlog, work the queue, burn usage on the backlog, or run the overnight or pre-reset drain.
+description: Work through approved DevCenter tasks without Brandon. Each eligible `next` task with an objective done-check gets its own worktree and branch, a fix proven by that check, a review by the orchestrating agent, and a draft PR for Brandon. Use when Brandon says drain, drain the backlog, work the queue, burn usage on the backlog, or run the overnight or pre-reset drain.
 ---
 
 # Drain
@@ -55,7 +55,7 @@ Stop the affected repos, or the whole run, when any of these fails:
 - Signing works in each repo, with that repo's own config. Run `git commit-tree -S -m drain-preflight HEAD^{tree}` from inside the repo. It creates an unreferenced signed object and changes nothing else. In Claude Code it has to run outside the sandbox, because it reads the signing public key under `~/.ssh`. `git commit` itself is exempt from the sandbox, so workers aren't affected. If it fails or hangs past 30 seconds, skip that repo. Pushed commits are never unsigned.
 - Each repo has a T3 project, found with `t3_project_list` by `workspaceRoot`. If one is missing, create it with `t3_project_create` for the repo path.
 - The repo's default branch is known (`git remote show origin`).
-- Call `orchestrator_capabilities` once. Before claiming work, verify the worker and its required reviewer from the shared rule are available at the selected efforts. Honor explicit overrides.
+- `orchestrator_capabilities` lists the worker model. Call it once.
 
 ## 4. Claim and dispatch
 
@@ -79,7 +79,6 @@ A worker ends with `READY` (a local branch, commits and a PR body) or `PARKED`. 
 1. The branch's merge base with `origin/<default>` is a recent commit on the default branch, and `git log --format='%G? %H %s' origin/<default>..<branch>` shows only signed commits (`G` or `U`) with conventional messages.
 2. `git diff --stat origin/<default>...<branch>` touches only files that fit the task. Read the full diff once against the task's Problem and Check. Park the task when the diff fixes something else, grows well past its size, or weakens, skips or deletes tests or checks.
 3. The worker's report shows the Check failing before the fix and passing after, and the repo's checks passing. If you have time, re-run the Check yourself in the worker's worktree.
-4. Apply the shared cross-family review rule to the worker's exact final diff. Reuse a matching independent review of that diff, including one from a panel. Otherwise get one read-only reviewer. Don't start a panel. If the required review is unavailable or blocking findings remain, park the task (step 6).
 
 Then publish. Run `git push -u origin <branch>` as its own command, then `gh pr create --repo <owner/name> --base <default> --head <branch> --draft --title "<conventional title>" --body-file <file with the worker's body>`. Confirm with `gh pr view <url> --json isDraft,baseRefName,headRefName`.
 

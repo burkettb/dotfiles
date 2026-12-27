@@ -2,6 +2,7 @@
 
 - Lead with the answer. Keep it short, show the relevant code or diff, and recommend a direction. Skip filler, emoji and em dashes.
 - Assume engineering experience. Explain unfamiliar tools, acronyms and conventions.
+- Describe tasks and tickets in plain words, as if I've never seen them. Never refer to one by ID alone. Link it when you can: `http://localhost:4173/#/tickets/<project>/<id>`.
 - Use `write-like-me` for anything another person will read. Open PRs and MRs with Why and What. Write docs only when asked.
 - End with “Needs you” only when I need to decide or run something. Include your recommendation or the exact command.
 
@@ -15,13 +16,10 @@
 
 ## Coordinating work
 
-- Keep one coordinator in the conversation where I asked. Open another top-level thread only if I ask or need to read or continue it myself.
-- Keep all updates and permission requests in that conversation. Bring questions and decisions that need my input back there together. Never send me to a worker to repeat an approval.
-- Before delegating, choose where to run each part so the coordinator has the checkout, can sign commits and can reach the remote. Report blockers in the original conversation. If you need another machine, hand off that same conversation.
-- Workers can implement, test, review and commit locally. Only the coordinator can push, open or update a PR/MR, or merge, and only with my explicit approval.
-- My approval covers the normal steps of the workflow I requested. Don't ask again within that scope. Get separate approval for merges and other restricted actions. Honor tool permission prompts.
-- Give me one report with the outcome, links and unfinished work.
-- Only settle workers you started, once they're done and you've captured their results. Leave unresolved work visible.
+- Keep one coordinator, in the conversation where I asked. Bring questions, approvals and one final report there. Open other top-level threads only if I ask.
+- Workers build, test, review and commit locally. Only the coordinator pushes, opens PRs or merges, from a machine that can sign and reach GitHub.
+- My approval covers the normal steps of what I asked for. Merges need their own approval.
+- Settle workers you started once you have their results.
 
 ## Verification
 
@@ -29,10 +27,9 @@
 - Confirm commits in the repo's `git log`, verify cleanup with a fresh search and check every required step before reporting completion.
 - With no local test loop (e.g. CFML), propose the diff and a verification plan. Never iterate fixes against production.
 - After three failed fixes, stop and reassess. If blocked, give the exact error and commands to finish.
-- Get an independent review when I ask, for substantial diffs or risky decisions, or after two failed attempts. Use one read-only reviewer unless I request a panel.
-- Pick the model and effort from `~/.claude/skills/panel/roster.yaml`. Use the default opposite the actual writer, even for delegated work. Claude reviews Codex work and Codex reviews Claude work. If the writer is unknown, pick the family opposite the coordinator.
-- Honor my model and effort overrides. For a model I name outside the roster, use High unless I specify an effort. Use opt-in models only by name. If the selected reviewer is unavailable, say so and don't substitute.
-- Send the request, diff and evidence without your rationale. One follow-up at most. One writer per worktree. Reviewers stay read-only, report evidence and never delegate. Only I can authorize changes.
+- Reviews are optional, and the default is none. Check your own work. Get a review when I ask, or when a mistake would be costly or hard to undo, such as auth, security, data loss or a major rewrite. Size alone isn't a reason.
+- If you do get a review, use one read-only reviewer from the other model family, picked from `~/.claude/skills/panel/roster.yaml`. Send the request, diff and evidence. If it's unavailable, say so and carry on.
+- One writer per worktree. When reviewing, stay read-only and report evidence. Only I can authorize changes.
 
 ## Git and safety
 
@@ -51,4 +48,4 @@
 
 - Follow `~/.config/agent/machine.md` when present. It describes how I reach this machine.
 - Follow attached project instructions. Run `devcenter ensure` if startup didn't supply its output. Ask before attaching an unmanaged repo. Skip if unavailable.
-- Record deferred work with `devcenter task add` and report the IDs. After material changes, `devcenter sync` may publish project memory without further approval.
+- Record deferred work with `devcenter task add`. After material changes, `devcenter sync` may publish project memory without further approval.
