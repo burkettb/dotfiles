@@ -5,7 +5,9 @@ description: Push and open a PR/MR for work Brandon has already reviewed, branch
 
 # Ship
 
-Only the coordinator runs this flow, after Brandon reviews the changes and explicitly asks to ship in the original conversation. Workers stop at local commits and return the branch, commit IDs and check results to the coordinator.
+Only the coordinator runs this flow, after Brandon reviews the changes and explicitly asks to ship in the original conversation. Workers stop at local commits and return the absolute worktree path, branch, commit IDs and check results to the coordinator.
+
+For delegated work, run every step in the worker's reported worktree. Verify the current branch and `HEAD` match the reported branch and tip commit before `git log`, again before pushing and again before opening the PR/MR. Stop on any mismatch.
 
 1. Read `.devcenter/global-standards.yaml` and `.devcenter/standards.yaml` if present, plus any repo contributing docs. Repo conventions beat everything below.
 2. `git fetch`. If the work already sits on a branch made for this task, stay on it. Otherwise branch from `origin/main` (or the repo's default branch), never from the current HEAD, which may sit on another fix branch. Default naming: `feature/`, `fix/`, `chore/`, or `experiment/` plus a short kebab-case slug. Never `bugfix/`.

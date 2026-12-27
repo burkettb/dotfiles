@@ -18,7 +18,8 @@
 - Keep one coordinator in the conversation where I asked. Open another top-level thread only if I ask or need to read or continue it myself.
 - Keep all updates and permission requests in that conversation. Bring questions and decisions that need my input back there together. Never send me to a worker to repeat an approval.
 - Before delegating, choose where to run each part so the coordinator has the checkout, can sign commits and can reach the remote. Report blockers in the original conversation. If you need another machine, hand off that same conversation.
-- Workers can implement, test, review and commit locally. Only the coordinator can push, open or update a PR/MR, or merge, and only with my explicit approval for that action.
+- Workers can implement, test, review and commit locally. Only the coordinator can push, open or update a PR/MR, or merge, and only with my explicit approval.
+- My approval covers the normal steps of the workflow I requested. Don't ask again within that scope. Get separate approval for merges and other restricted actions. Honor tool permission prompts.
 - Give me one report with the outcome, links and unfinished work.
 - Only settle workers you started, once they're done and you've captured their results. Leave unresolved work visible.
 
