@@ -1,15 +1,15 @@
 ---
 name: drain
-description: Work through approved DevCenter tasks without Brandon. Each eligible `next` task with an objective done-check gets its own worktree and branch, a fix proven by that check, a review by the orchestrating agent, and a draft PR for Brandon. Use when Brandon says drain, drain the backlog, work the queue, burn usage on the backlog, or run the overnight or pre-reset drain.
+description: Work through approved DevCenter tasks without Brandon. Each eligible `next` task with an objective done-check gets its own worktree and branch, a fix proven by that check and a check by the orchestrating agent. Small fixes land together in one draft PR per repo. Use when Brandon says drain, drain the backlog, work the queue, burn usage on the backlog, or run the overnight or pre-reset drain.
 ---
 
 # Drain
 
-Turn tasks Brandon already approved into draft PRs he can review in the morning. The approval comes from triage: a task he moved to `next` on the board. Drain never decides what's worth doing. It does what was approved, proves each fix with the task's own check, and parks anything that turns out to need a decision.
+Turn tasks Brandon already approved into a few draft PRs he can review in the morning. The approval comes from triage: a task he moved to `next` on the board. Drain never decides what's worth doing. It does what was approved, proves each fix with the task's own check, and parks anything that turns out to need a decision.
 
 You orchestrate, and you're the only one who publishes. Workers fix and commit locally. You check every result before anything leaves the machine.
 
-Brandon asking for a drain, or scheduling one, authorizes this flow, the same way "ship" does for the ship skill. For each task it works, that covers pushing its feature branch and opening a draft PR, after you've verified it. It never covers pushing to the default branch, force-pushing, merging, tagging, deploying, or touching tasks outside the selection.
+Brandon asking for a drain, or scheduling one, authorizes this flow, the same way "ship" does for the ship skill. For each task it works, that covers pushing the branch it ends up on and opening a draft PR, after you've verified it. It never covers pushing to the default branch, force-pushing, merging, tagging, deploying, or touching tasks outside the selection.
 
 ## Settings
 
@@ -25,7 +25,7 @@ Brandon says these in plain words. Defaults in brackets.
 
 A crashed or cancelled run leaves tasks claimed. Before selecting anything, check every `in_progress` task in scope whose notes have a `Drain <run-id> ... claimed` line but no `PR:` line:
 
-- A PR already exists for its branch (`gh pr list --head <branch>`): record it (step 6) and leave the task `in_progress`.
+- A PR already exists for its branch or for that run's combined branch, `chore/drain-<run-id>` (`gh pr list --head <branch>`), and holds its commits: record it (step 6) and leave the task `in_progress`.
 - A local branch with commits exists but there's no PR: mark the task `blocked`, with a note naming the branch and saying the earlier run died before publishing. Brandon decides what happens to it.
 - Nothing exists and the claim is more than 12 hours old: move it back with `devcenter task set <id> next`.
 
@@ -80,7 +80,14 @@ A worker ends with `READY` (a local branch, commits and a PR body) or `PARKED`. 
 2. `git diff --stat origin/<default>...<branch>` touches only files that fit the task. Read the full diff once against the task's Problem and Check. Park the task when the diff fixes something else, grows well past its size, or weakens, skips or deletes tests or checks.
 3. The worker's report shows the Check failing before the fix and passing after, and the repo's checks passing. If you have time, re-run the Check yourself in the worker's worktree.
 
-Then publish. Run `git push -u origin <branch>` as its own command, then `gh pr create --repo <owner/name> --base <default> --head <branch> --draft --title "<conventional title>" --body-file <file with the worker's body>`. Confirm with `gh pr view <url> --json isDraft,baseRefName,headRefName`.
+If a mistake in the task would be costly or hard to undo (auth, security, data loss), get one review under the shared review rule first. Other tasks don't need one.
+
+Then group each repo's verified tasks:
+
+- **Small and low risk** (size S, risk low): combine them into one PR. In a fresh worktree, create `chore/drain-<run-id>` from `origin/<default>`, cherry-pick each task's commits, then run the repo's checks and every task's Check on the result. If one conflicts or breaks the rest, take it out and give it its own PR. Never fix it up while combining.
+- **Everything else:** its own PR, from the worker's branch. A repo with only one small task works this way too.
+
+Publish each one. Run `git push -u origin <branch>` as its own command, then `gh pr create --repo <owner/name> --base <default> --head <branch> --draft --title "<conventional title>" --body-file <body>`. A combined PR's body has one Why and What for the whole set, then a line per fix saying what was wrong and how it was proved. Confirm with `gh pr view <url> --json isDraft,baseRefName,headRefName`.
 
 ## 6. Record
 
@@ -92,9 +99,9 @@ For a parked task, run `devcenter task set <id> blocked` and add a `Parked <date
 
 End with one message Brandon can read in two minutes:
 
-- Opened: one line per PR with project, task id, title, PR link, check result, and anything unverified.
-- Parked: task id, why, and what would unblock it.
-- Skipped: task id and reason, grouped by reason.
+- Opened: one line per PR with the project, what it fixes in plain words, the link, and anything unverified. Flag the ones that need a real look.
+- Parked: what the task was, why, and what would unblock it.
+- Skipped: what the task was, grouped by reason.
 - Not started: anything that ran out of cap or time. Move claimed tasks that never got a worker back to `next`.
 - Problems: unparseable task files, and repos that failed preflight.
 
