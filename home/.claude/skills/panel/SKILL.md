@@ -1,6 +1,6 @@
 ---
 name: panel
-description: Run a panel of independent reviewer agents on different models that score an artifact per category out of 10, judge whether its direction can reach the target or should pivot, and compile a report, or loop fix-and-review until every criterion passes. Use when Brandon asks for a panel or council, a multi-agent or multi-model review, a scorecard, ratings out of 10 by category, has Sol, Fable or Opus grade something, or says to iterate until it hits 9/10.
+description: Run a panel of independent reviewers to score an artifact by category and recommend improving it or changing direction. Use when Brandon asks for a panel or council, a multi-agent or multi-model review, a scorecard, ratings out of 10 by category, or a loop until it hits a target. Ordinary review requests follow the shared review rule.
 ---
 
 # Panel
@@ -24,17 +24,21 @@ Brandon usually asks in plain words. Map them like this:
 - "thorough", "deep", "be accurate": heavy.
 - "keep going until 9", "fix it until they agree": loop.
 - "fix what it finds": loop with `--rounds 1`, a single fix-and-review round.
-- "just Sol and Fable", "add Sonnet", "Sol on xhigh": the reviewers and their effort.
-- A bare count ("two reviewers"): keep Sol plus Claude models from the roster in order, so at least two model families stay on the panel.
 - "aim for 8.5", "max 3 rounds": the target and the round cap.
 - "focus on X" weights the categories toward X. "Skip the pivot stuff" drops the ceiling and alternatives.
 - "this" means whatever the conversation has been working on.
 
 ## 1. Roster
 
-Read `roster.yaml` next to this file, unless `--with` overrides it. Call `orchestrator_capabilities` once and match each entry to a real provider and model. If one is missing or disabled, tell Brandon which one and stop. Never substitute a model he didn't name. Always pass effort explicitly, because provider defaults differ (Codex defaults to low).
+Read `roster.yaml` next to this file. Default to both entries under `reviewers`. Give each a fresh, independent review task, even when one shares the writer's model.
 
-Without T3's `delegate_task`, use the harness's own subagents for models on your provider. Say which roster entries couldn't run.
+- For one reviewer, follow the shared rule and pick the family opposite the writer. For two, use both defaults. For more, ask which extra models to include unless Brandon already named them.
+- `--with` or "just these models" replaces the defaults. "Add Fable" keeps both defaults and adds Fable. Only use `opt_in` entries when explicitly named, never by count or as a fallback.
+- Honor explicit model and effort overrides. Resolve roster names to their provider, model and options. Pass effort explicitly.
+
+Call `orchestrator_capabilities` once. Validate only the selected providers, models and efforts. If any selection is unavailable, tell Brandon which one and stop. Never substitute.
+
+Without T3's `delegate_task`, use the harness's own subagents for selected models on your provider. Say which selections couldn't run.
 
 ## 2. Rubric
 
@@ -61,6 +65,8 @@ Start one `delegate_task` per reviewer, all in parallel, with `role: review`, us
 ## 5. Direction verdict
 
 Each reviewer gives a ceiling: what this direction scores if executed well. A ceiling below target must name a structural cause, such as "flat SVG primitives can't show depth at this size". "Needs polish" isn't one. Light gives one overall ceiling and names one alternative. Heavy gives a ceiling per category and one or two sketched alternatives with their own ceilings.
+
+If reviewers split evenly on whether the target is reachable, show both cases and their ceilings. Pause the loop for Brandon's call. Don't add a tie-breaker.
 
 The verdict is one of these:
 - **Climb**: the ceiling reaches the target and there's room left.

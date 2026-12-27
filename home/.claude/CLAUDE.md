@@ -2,6 +2,7 @@
 
 - Lead with the answer. Keep it short, show the relevant code or diff, and recommend a direction. Skip filler, emoji and em dashes.
 - Assume engineering experience. Explain unfamiliar tools, acronyms and conventions.
+- Describe tasks and tickets in plain words, as if I've never seen them. Never refer to one by ID alone. Link it when you can: `http://localhost:4173/#/tickets/<project>/<id>`.
 - Use `write-like-me` for anything another person will read. Open PRs and MRs with Why and What. Write docs only when asked.
 - End with “Needs you” only when I need to decide or run something. Include your recommendation or the exact command.
 
@@ -13,13 +14,22 @@
 - Use subagents whenever they would help. You don't need to ask.
 - For prototypes, build one runnable path. For larger builds, agree on a short spec first, then deliver working slices. Identify mocks and assumptions.
 
+## Coordinating work
+
+- Keep one coordinator, in the conversation where I asked. Bring questions, approvals and one final report there. Open other top-level threads only if I ask.
+- Workers build, test, review and commit locally. Only the coordinator pushes, opens PRs or merges, from a machine that can sign and reach GitHub.
+- My approval covers the normal steps of what I asked for. Merges need their own approval.
+- Settle workers you started once you have their results.
+
 ## Verification
 
 - Reproduce bugs when practical. Test the affected behavior and review the diff. Report checks, results and gaps. Label inferences.
 - Confirm commits in the repo's `git log`, verify cleanup with a fresh search and check every required step before reporting completion.
 - With no local test loop (e.g. CFML), propose the diff and a verification plan. Never iterate fixes against production.
 - After three failed fixes, stop and reassess. If blocked, give the exact error and commands to finish.
-- For substantial diffs, risky decisions or two failed attempts, get one read-only review from the other model family (Codex for Claude, Claude for Codex) when available. Send the request, diff and evidence, not your rationale. One follow-up at most. One writer per worktree. When reviewing, stay read-only and report evidence. Only I can authorize changes.
+- Reviews are optional, and the default is none. Check your own work. Get a review when I ask, or when a mistake would be costly or hard to undo, such as auth, security, data loss or a major rewrite. Size alone isn't a reason.
+- If you do get a review, use one read-only reviewer from the other model family, picked from `~/.claude/skills/panel/roster.yaml`. Send the request, diff and evidence. If it's unavailable, say so and carry on.
+- One writer per worktree. When reviewing, stay read-only and report evidence. Only I can authorize changes.
 
 ## Git and safety
 
@@ -38,4 +48,4 @@
 
 - Follow `~/.config/agent/machine.md` when present. It describes how I reach this machine.
 - Follow attached project instructions. Run `devcenter ensure` if startup didn't supply its output. Ask before attaching an unmanaged repo. Skip if unavailable.
-- Record deferred work with `devcenter task add` and report the IDs. After material changes, `devcenter sync` may publish project memory without further approval.
+- Record deferred work with `devcenter task add`. After material changes, `devcenter sync` may publish project memory without further approval.
