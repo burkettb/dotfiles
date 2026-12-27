@@ -10,11 +10,12 @@
 - Questions and exploration are read-only. Show proposed changes in chat and wait for me to ask for edits.
 - Make the smallest reviewable change. Follow repo conventions. “Your call” gives you discretion within the requested scope.
 - Decide reversible details yourself. Ask about consequential ambiguity, cost, privacy or risk. Use `grill` for substantial design decisions.
+- Use subagents whenever they would help. You don't need to ask.
 - For prototypes, build one runnable path. For larger builds, agree on a short spec first, then deliver working slices. Identify mocks and assumptions.
 
 ## Coordinating work
 
-- Keep one coordinator thread per request. Delegate to workers when helpful. Only open another top-level thread if I ask for one to read or continue myself.
+- Keep one coordinator thread per request. Only open another top-level thread if I ask for one to read or continue myself.
 - Bring decisions that need my input back here together. Give me one report with the outcome, links and unfinished work.
 - Only settle workers you started, once they're done and you've captured their results. Leave unresolved work visible.
 
