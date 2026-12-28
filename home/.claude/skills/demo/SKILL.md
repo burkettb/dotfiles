@@ -1,46 +1,49 @@
 ---
 name: demo
-description: Record a short clip of the real app before and after a visible change and play it in the thread, so Brandon can watch the change work. Use when Brandon says demo, demo it, record it, show me it working, or asks for a before and after of something he can see.
+description: Show a visible change as before and after pictures side by side in the thread, or as a short clip when the change is about motion. Use when Brandon says demo, demo it, show me, show me it working, record it, or asks for a before and after of something he can see.
 ---
 
 # Demo
 
-Brandon should understand the change by watching, with one line of text per clip. Run this only when he asks. After finishing something visible, offer it in one line.
+Brandon should understand the change by looking, with one line of text per side. Run this only when he asks. After finishing something visible, offer it in one line.
 
 If nothing changed on screen, say so and show the smallest proof instead: the command and its output, or a small before and after table. Don't stage a visual for backend work.
 
-## 1. Set up both versions
+## 1. Pick the format
 
-- After is the change. Before is the commit it started from. Export that commit into scratch with `git archive <base>`, so his checkout and running servers stay untouched. For a new screen, skip before.
-- Use made-up data in a separate data folder, the same for both. Never record his real projects, accounts, mail or money.
+- **Side by side pictures:** the default. Use it for layout, copy, color, new screens and anything else you can judge from a still.
+- **Clip:** only when a still can't show it, such as an animation, a drag, a loading state or a flow that takes fewer steps, or when he asks for a video.
+
+## 2. Set up both versions
+
+- After is the change. Before is the commit it started from. Export that commit into scratch with `git archive <base>`, so his checkout and running servers stay untouched. For a new screen, show only after.
+- Use made-up data in a separate data folder, the same for both. Never capture his real projects, accounts, mail or money.
 - Give each version its own free port. Wait until it answers before opening it.
 
-## 2. Pick one job
+Use `preview_*` for web and `device_open` for a simulator. Without T3's tools, use the project's own browser tool.
 
-Choose the one thing a person would do that shows the difference, in 2 to 5 actions. Do the same job in both versions and end on the result. If the change needs two jobs to explain, make two demos.
+## 3. Side by side
 
-## 3. Record
+1. Put both versions in the same state at the same window size, starting around 600x760. Each picture is shown at about half the thread's width, so narrow the window until text is readable there. If the change only exists at desktop width, capture it wide and crop both to the part that changed.
+2. Save each with `preview_snapshot` and `save=true`.
+3. Join them into one image, before on the left: `ffmpeg -i before.png -i after.png -filter_complex "[0]pad=iw+48:ih:0:0:color=0x8a94a6[a];[a][1]hstack" -frames:v 1 side-by-side.png`. Read it to check, then embed it by absolute path. Above it, write **Left, before:** and **Right, after:** with one line each.
 
-In T3 Code, use `preview_*` for web and `device_open` for a simulator. Without them, use the project's own browser tool, or say recording isn't available and take screenshots.
+More than one screen or state means one image each, three at most.
 
-1. Set the window to about 1100x640 so text is readable in the thread. For phone layouts use a phone preset.
+## 4. Clip
+
+1. Choose one job that shows the difference, in 2 to 5 actions, and do the same job in both versions. End on the result. Use a window around 1100x640.
 2. Rehearse first. Run every action once and fix targets that miss or match twice. Then reload to a clean start.
-3. Start recording, act, stop. Actions run back to back, so hold about a second between them and two on the result: `preview_evaluate` with `new Promise(r => setTimeout(r, 1000))`.
+3. Record. Actions run back to back, so hold about a second between them and two on the result: `preview_evaluate` with `new Promise(r => setTimeout(r, 1000))`.
+4. Trim idle time and keep each clip under 15 seconds. `ffmpeg -ss <start> -i in.mp4 -vf "scale=1100:-2,fps=30" -an -c:v libx264 -crf 22 -pix_fmt yuv420p -movflags +faststart out.mp4`
+5. Look before you show it: `ffmpeg -i out.mp4 -vf "fps=1,scale=550:-1,tile=3x5" -frames:v 1 sheet.png`, then read the image.
+6. Embed the clips by absolute path, before first, with one line each.
 
-## 4. Check it
+## 5. Finish
 
-- Trim idle time at both ends and keep each clip under 15 seconds. `ffmpeg -ss <start> -i in.mp4 -vf "scale=1100:-2,fps=30" -an -c:v libx264 -crf 22 -pix_fmt yuv420p -movflags +faststart out.mp4`
-- Look before you show it: `ffmpeg -i out.mp4 -vf "fps=1,scale=550:-1,tile=3x5" -frames:v 1 sheet.png`, then read the image. Retake if an action failed, text is unreadable, the difference isn't obvious or anything private shows.
-
-## 5. Show it
-
-Embed the clips by absolute path, before first:
-
-**Before:** <what's slow, missing or confusing, one line>
-**After:** <what's better, one line>
-
-Say if the data is made up or a step was mocked. If the clip shows the change isn't better, say that too.
-
-Save the clips outside scratch and give their paths so Brandon can drag them into the PR. `gh` can't upload them. Never post them anywhere yourself. Close the tab and stop the servers you started.
+- Redo it if text is unreadable, the difference isn't obvious or anything private shows.
+- Say if the data is made up or a step was mocked. If it shows the change isn't better, say that too.
+- Save the files outside scratch and give their paths so Brandon can drag them into the PR. `gh` can't upload them. Never post them anywhere yourself.
+- Close the tab and stop the servers you started.
 
 This skill is for showing real changes. Polished videos with a script, voice or motion graphics belong in creator-studio.
