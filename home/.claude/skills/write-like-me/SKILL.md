@@ -66,7 +66,7 @@ Anything the reviewer has to decide, do after merge, or watch for: merge order, 
 
 - Why and What are required on every PR, even a one-liner. Write them so someone who has never seen the repo gets it. "Why" is the reason, not a restatement of the change: "tmux copy on argo never reached my laptop's clipboard" beats "fix osc52 copy".
 - The sections under them are optional. Drop any that would be empty; never write "N/A". A small PR can be Why, What, and one Testing line.
-- Before / after is for anything visual: UI, terminal output, a prompt, a status line. Use screenshots when you can take them, a short output block for CLI changes. If the tooling can't upload images (`gh` can't), say so there and give Brandon the screenshot paths in chat so he can drop them in.
+- Before / after is for anything visual: UI, terminal output, a prompt, a status line. Use clips from the `demo` skill if they exist, screenshots when you can take them, a short output block for CLI changes. If the tooling can't upload images (`gh` can't), say so there and give Brandon the screenshot paths in chat so he can drop them in.
 - The whole thing should read in under a minute. If Changes runs past about eight bullets, the PR is too big or the detail belongs in commit messages.
 - Headings and bullets are fine here, the voice rules still apply inside them: plain words, casual, written like Brandon typed it.
 - If the repo has its own PR/MR template, fill in its sections, but keep Why and What at the very top.
